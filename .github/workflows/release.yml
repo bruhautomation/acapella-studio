@@ -1,0 +1,106 @@
+# Builds the installers when a version tag is pushed (git tag v0.2.0 && git push origin v0.2.0) and puts
+# them on a DRAFT GitHub release with SHA256SUMS.txt. Check the draft, paste the CHANGELOG section into its
+# notes, then publish it: the in-app updater (acapella/core/updates.py) only sees published releases.
+#
+# The Windows job is the same build as packaging/build_windows.py on Ben's PC. The macOS job has never
+# been run: expect to fix it on its first run (packaging/README.md, "macOS").
+#
+# The engine needs Steinberg's ASIO SDK headers, which may not be committed (engine/third_party/asiosdk is
+# ignored). The job downloads them from ASIO_SDK_URL: set it as a repository variable if Steinberg moves it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ASIO_SDK_URL: ${{ vars.ASIO_SDK_URL || 'https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip' }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ASIO SDK headers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force engine/third_party/asiosdk | Out-Null
+          Invoke-WebRequest $env:ASIO_SDK_URL -OutFile engine/third_party/asiosdk/asiosdk.zip
+          Expand-Archive engine/third_party/asiosdk/asiosdk.zip engine/third_party/asiosdk/extracted -Force
+          $common = Get-ChildItem engine/third_party/asiosdk/extracted -Recurse -Directory -Filter common | Select-Object -First 1
+          if (-not (Test-Path engine/third_party/asiosdk/extracted/ASIOSDK/common)) {
+            Move-Item $common.Parent.FullName engine/third_party/asiosdk/extracted/ASIOSDK
+          }
+      - name: Build the real-time engine
+        run: |
+          cmake -S engine/server -B engine/build -G "Visual Studio 17 2022" -A x64
+          cmake --build engine/build --config Release --target strata_audio_server --parallel
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build the app and installer
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r packaging/requirements-build.txt
+          python packaging/build_windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/installer/*.exe
+
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 90
+    continue-on-error: true   # untested: a failure here must not hold back the Windows release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the real-time engine
+        run: |
+          cmake -S engine/server -B engine/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build engine/build --target strata_audio_server --parallel
+      - name: Build the app and disk image
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r packaging/requirements-build.txt pillow
+          python packaging/build_macos.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/installer/*.dmg
+
+  release:
+    needs: [windows, macos]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums and draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum *.exe *.dmg 2>/dev/null > SHA256SUMS.txt || sha256sum *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          tag="${GITHUB_REF_NAME}"
+          case "$tag" in v*) ;; *) tag="v$(grep -oP '__version__\s*=\s*"\K[^"]+' ../acapella/version.py)" ;; esac
+          gh release create "$tag" --draft --title "Acapella Studio ${tag#v}" \
+            --notes "Paste this version's section of CHANGELOG.md here before publishing." \
+            --target "$GITHUB_SHA" ./*

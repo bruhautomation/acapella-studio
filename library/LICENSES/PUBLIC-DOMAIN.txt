@@ -1,0 +1,9 @@
+Public domain
+
+The pieces marked "Public domain" in manifest.json are editions that the Mutopia Project
+(https://www.mutopiaproject.org) publishes with the statement that they are placed in the public
+domain: the editor has waived all rights to the edition, and the music and words themselves are
+out of copyright. They may be copied, changed, performed, recorded and shared by anyone for any
+purpose, without asking and without paying.
+
+The parts.mid files made from these editions for the song library are released on the same terms.

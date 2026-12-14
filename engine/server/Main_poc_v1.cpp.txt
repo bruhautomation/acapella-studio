@@ -1,0 +1,558 @@
+/*
+    Strata audio server -- proof of concept on Tracktion Engine.
+
+    A console process that owns the audio device and a Tracktion Edit, driven by
+    newline-delimited JSON over a localhost TCP socket (default 127.0.0.1:47800).
+
+    Threads:
+      * message thread  -- JUCE dispatch loop; every Edit/model change happens here
+                           (Tracktion's rule), so commands are marshalled onto it.
+      * socket thread   -- accepts one client at a time, splits lines, posts them.
+      * audio thread    -- Tracktion's graph. The only code of ours that runs on it is
+                           OutputTap::processBlock, which writes to preallocated
+                           arrays and atomics: no locks, no allocation.
+
+    Every reply carries "t_recv" (socket thread saw the line) and "t_done"
+    (the change was made on the message thread), both in ms on the same clock
+    as the audio-block timestamps, so a client can tell how long after a change
+    the output actually changed.
+*/
+#include <JuceHeader.h>
+
+namespace te = tracktion;
+using juce::var;
+
+static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
+
+//==============================================================================
+/** Sits after Tracktion's mix on the audio thread: records each block's start
+    time and output peak into a lock-free ring, and counts late callbacks. */
+class OutputTap final : public juce::AudioProcessor
+{
+public:
+    struct Block { double tMs; float peak; };
+    static constexpr int ringSize = 1 << 16;    // ~175 s at 128 frames / 48 kHz
+
+    OutputTap() : juce::AudioProcessor (BusesProperties()) {}
+
+    const juce::String getName() const override             { return "OutputTap"; }
+    void prepareToPlay (double sr, int bs) override
+    {
+        sampleRate = sr; blockSize = bs;
+        lastMs.store (0.0);
+    }
+    void releaseResources() override {}
+
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+    {
+        const double t = nowMs();
+        float peak = 0.0f;
+        for (int c = 0; c < b.getNumChannels(); ++c)
+            peak = std::max (peak, b.getMagnitude (c, 0, b.getNumSamples()));
+
+        const auto i = writeIndex.load (std::memory_order_relaxed);
+        ring[(size_t) (i & (ringSize - 1))] = { t, peak };
+        writeIndex.store (i + 1, std::memory_order_release);
+
+        const double prev = lastMs.exchange (t);
+        if (prev > 0.0 && sampleRate > 0.0)
+        {
+            const double budget = 1000.0 * b.getNumSamples() / sampleRate;
+            const double gap = t - prev;
+            if (gap > 1.5 * budget) late15.fetch_add (1);
+            if (gap > 2.0 * budget) late20.fetch_add (1);
+            double m = maxGap.load();
+            while (gap > m && ! maxGap.compare_exchange_weak (m, gap)) {}
+        }
+        callbacks.fetch_add (1);
+        lastNumSamples.store (b.getNumSamples());
+        float mp = masterPeak.load();
+        while (peak > mp && ! masterPeak.compare_exchange_weak (mp, peak)) {}
+    }
+
+    void resetCounters()
+    {
+        late15 = 0; late20 = 0; maxGap = 0.0; callbacks = 0;
+    }
+
+    // Message-thread reader: blocks whose time is >= sinceMs (newest last).
+    juce::Array<var> blocksSince (double sinceMs, int limit) const
+    {
+        juce::Array<var> out;
+        const auto end = writeIndex.load (std::memory_order_acquire);
+        const auto start = end > ringSize ? end - ringSize : (int64_t) 0;
+        int64_t first = end;
+        while (first > start && ring[(size_t) ((first - 1) & (ringSize - 1))].tMs >= sinceMs)
+            --first;
+        for (auto i = first; i < end && out.size() < limit; ++i)
+        {
+            const auto& blk = ring[(size_t) (i & (ringSize - 1))];
+            juce::Array<var> pair { var (blk.tMs), var (juce::Decibels::gainToDecibels (blk.peak, -120.0f)) };
+            out.add (var (pair));
+        }
+        return out;
+    }
+
+    double sampleRate = 0.0;
+    int blockSize = 0;
+    std::array<Block, ringSize> ring {};
+    std::atomic<int64_t> writeIndex { 0 }, callbacks { 0 }, late15 { 0 }, late20 { 0 };
+    std::atomic<double> lastMs { 0.0 }, maxGap { 0.0 };
+    std::atomic<int> lastNumSamples { 0 };
+    std::atomic<float> masterPeak { 0.0f };
+
+    // Boilerplate.
+    double getTailLengthSeconds() const override            { return 0; }
+    bool acceptsMidi() const override                       { return false; }
+    bool producesMidi() const override                      { return false; }
+    juce::AudioProcessorEditor* createEditor() override     { return nullptr; }
+    bool hasEditor() const override                         { return false; }
+    int getNumPrograms() override                           { return 1; }
+    int getCurrentProgram() override                        { return 0; }
+    void setCurrentProgram (int) override                   {}
+    const juce::String getProgramName (int) override        { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override  {}
+    void setStateInformation (const void*, int) override    {}
+};
+
+//==============================================================================
+class Server final : private juce::Thread
+{
+public:
+    explicit Server (int portToUse)
+        : juce::Thread ("socket"), port (portToUse),
+          engine (std::make_unique<te::PropertyStorage> ("StrataEnginePOC"), nullptr, nullptr)
+    {
+        auto& dm = engine.getDeviceManager();
+        dm.initialise (2, 2);
+        auto t = std::make_unique<OutputTap>();
+        tap = t.get();
+        dm.setGlobalOutputAudioProcessor (std::move (t));
+        startThread();
+    }
+
+    ~Server() override
+    {
+        signalThreadShouldExit();
+        if (listener != nullptr) listener->close();
+        {
+            const juce::ScopedLock sl (writeLock);
+            if (client != nullptr) client->close();
+        }
+        stopThread (3000);
+        clearEdit();
+    }
+
+private:
+    //==============================================================================
+    // Socket thread
+    void run() override
+    {
+        listener = std::make_unique<juce::StreamingSocket>();
+        if (! listener->createListener (port, "127.0.0.1"))
+        {
+            std::cerr << "cannot listen on port " << port << std::endl;
+            juce::MessageManager::callAsync ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+            return;
+        }
+        std::cout << "READY port=" << port << std::endl;
+
+        while (! threadShouldExit())
+        {
+            std::unique_ptr<juce::StreamingSocket> s (listener->waitForNextConnection());
+            if (s == nullptr) continue;
+            {
+                const juce::ScopedLock sl (writeLock);
+                client = s.get();
+            }
+            std::string pending;
+            char buf[4096];
+            while (! threadShouldExit())
+            {
+                const int ready = s->waitUntilReady (true, 200);
+                if (ready < 0) break;
+                if (ready == 0) continue;
+                const int n = s->read (buf, sizeof (buf), false);
+                if (n <= 0) break;
+                pending.append (buf, (size_t) n);
+                size_t nl;
+                while ((nl = pending.find ('\n')) != std::string::npos)
+                {
+                    auto line = juce::String::fromUTF8 (pending.data(), (int) nl).trim();
+                    pending.erase (0, nl + 1);
+                    if (line.isEmpty()) continue;
+                    const double tRecv = nowMs();
+                    juce::MessageManager::callAsync ([this, line, tRecv] { dispatch (line, tRecv); });
+                }
+            }
+            {
+                const juce::ScopedLock sl (writeLock);
+                client = nullptr;
+            }
+        }
+    }
+
+    void send (const var& v)
+    {
+        auto text = juce::JSON::toString (v, true) + "\n";
+        const juce::ScopedLock sl (writeLock);
+        if (client != nullptr)
+            client->write (text.toRawUTF8(), (int) text.getNumBytesAsUTF8());
+    }
+
+    //==============================================================================
+    // Message thread
+    void dispatch (const juce::String& line, double tRecv)
+    {
+        auto reply = new juce::DynamicObject();
+        var replyVar (reply);
+        var msg;
+        auto parse = juce::JSON::parse (line, msg);
+        reply->setProperty ("t_recv", tRecv);
+        if (parse.failed() || ! msg.isObject())
+        {
+            reply->setProperty ("ok", false);
+            reply->setProperty ("error", "bad json: " + parse.getErrorMessage());
+            send (replyVar);
+            return;
+        }
+        reply->setProperty ("id", msg["id"]);
+        const auto cmd = msg["cmd"].toString();
+        reply->setProperty ("cmd", cmd);
+        try
+        {
+            handle (cmd, msg, *reply);
+            if (! reply->hasProperty ("ok")) reply->setProperty ("ok", true);
+        }
+        catch (const std::exception& e)
+        {
+            reply->setProperty ("ok", false);
+            reply->setProperty ("error", juce::String (e.what()));
+        }
+        reply->setProperty ("t_done", nowMs());
+        send (replyVar);
+        if (cmd == "quit")
+            juce::MessageManager::getInstance()->stopDispatchLoop();
+    }
+
+    [[noreturn]] static void fail (const juce::String& m) { throw std::runtime_error (m.toStdString()); }
+
+    te::AudioTrack& trackAt (const var& msg)
+    {
+        if (edit == nullptr) fail ("no song loaded");
+        auto tracks = te::getAudioTracks (*edit);
+        const int i = (int) msg["track"];
+        if (i < 0 || i >= tracks.size()) fail ("bad track index");
+        return *tracks[i];
+    }
+
+    void handle (const juce::String& cmd, const var& msg, juce::DynamicObject& r)
+    {
+        auto& dm = engine.getDeviceManager();
+        auto& adm = dm.deviceManager;
+
+        if (cmd == "ping") return;
+        if (cmd == "quit") { clearEdit(); return; }
+
+        if (cmd == "devices")
+        {
+            juce::Array<var> types;
+            for (auto* type : adm.getAvailableDeviceTypes())
+            {
+                type->scanForDevices();
+                auto o = new juce::DynamicObject();
+                o->setProperty ("type", type->getTypeName());
+                juce::Array<var> outs, ins;
+                for (auto& n : type->getDeviceNames (false)) outs.add (n);
+                for (auto& n : type->getDeviceNames (true))  ins.add (n);
+                o->setProperty ("outputs", outs);
+                o->setProperty ("inputs", ins);
+                types.add (var (o));
+            }
+            r.setProperty ("types", types);
+            describeDevice (r);
+            return;
+        }
+
+        if (cmd == "open")
+        {
+            const bool wasPlaying = edit != nullptr && edit->getTransport().isPlaying();
+            if (wasPlaying) edit->getTransport().stop (false, false);
+            if (msg.hasProperty ("type"))
+                adm.setCurrentAudioDeviceType (msg["type"].toString(), true);
+            auto setup = adm.getAudioDeviceSetup();
+            if (msg.hasProperty ("output")) setup.outputDeviceName = msg["output"].toString();
+            if (msg.hasProperty ("input"))  setup.inputDeviceName = msg["input"].toString();
+            if (msg.hasProperty ("rate"))   setup.sampleRate = (double) msg["rate"];
+            if (msg.hasProperty ("block"))  setup.bufferSize = (int) msg["block"];
+            setup.useDefaultInputChannels = true;
+            setup.useDefaultOutputChannels = true;
+            auto err = adm.setAudioDeviceSetup (setup, true);
+            dm.dispatchPendingUpdates();
+            if (edit != nullptr) edit->getTransport().ensureContextAllocated (true);
+            if (err.isNotEmpty()) { r.setProperty ("ok", false); r.setProperty ("error", err); }
+            describeDevice (r);
+            return;
+        }
+
+        if (cmd == "load")   { loadSong (msg, r); return; }
+
+        if (cmd == "play")
+        {
+            if (edit == nullptr) fail ("no song loaded");
+            auto& tc = edit->getTransport();
+            if (msg.hasProperty ("sec")) tc.setPosition (te::TimePosition::fromSeconds ((double) msg["sec"]));
+            tc.play (false);
+            return;
+        }
+        if (cmd == "stop")
+        {
+            if (edit != nullptr) edit->getTransport().stop (false, false);
+            return;
+        }
+        if (cmd == "seek")
+        {
+            if (edit == nullptr) fail ("no song loaded");
+            edit->getTransport().setPosition (te::TimePosition::fromSeconds ((double) msg["sec"]));
+            return;
+        }
+
+        if (cmd == "track")
+        {
+            // "track": index, or "all": true
+            juce::Array<te::AudioTrack*> targets;
+            if ((bool) msg["all"]) { if (edit == nullptr) fail ("no song loaded"); targets = te::getAudioTracks (*edit); }
+            else targets.add (&trackAt (msg));
+            for (auto* t : targets)
+            {
+                if (msg.hasProperty ("gain_db")) t->getVolumePlugin()->setVolumeDb ((float) (double) msg["gain_db"]);
+                if (msg.hasProperty ("pan"))     t->getVolumePlugin()->setPan ((float) (double) msg["pan"]);
+                if (msg.hasProperty ("mute"))    t->setMute ((bool) msg["mute"]);
+                if (msg.hasProperty ("solo"))    t->setSolo ((bool) msg["solo"]);
+            }
+            return;
+        }
+
+        if (cmd == "fx")
+        {
+            // {"track": i | "all": true, "type": "eq"|"reverb", "enabled": bool, "params": {...}}
+            juce::Array<te::AudioTrack*> targets;
+            if ((bool) msg["all"]) { if (edit == nullptr) fail ("no song loaded"); targets = te::getAudioTracks (*edit); }
+            else targets.add (&trackAt (msg));
+            const auto type = msg["type"].toString();
+            const juce::String xmlType = type == "eq" ? te::EqualiserPlugin::xmlTypeName
+                                       : type == "reverb" ? te::ReverbPlugin::xmlTypeName : "";
+            if (xmlType.isEmpty()) fail ("fx type must be eq or reverb");
+            for (auto* t : targets)
+            {
+                te::Plugin::Ptr p;
+                for (auto* existing : t->pluginList)
+                    if (existing->getPluginType() == xmlType) { p = existing; break; }
+                if (p == nullptr)
+                {
+                    p = edit->getPluginCache().createNewPlugin (xmlType, {});
+                    if (p == nullptr) fail ("could not create plugin");
+                    t->pluginList.insertPlugin (p, 0, nullptr);   // before the track's volume/pan
+                    r.setProperty ("inserted", true);
+                }
+                if (msg.hasProperty ("enabled")) p->setEnabled ((bool) msg["enabled"]);
+                if (auto* params = msg["params"].getDynamicObject())
+                    for (auto& nv : params->getProperties())
+                        setFxParam (*p, nv.name.toString(), (float) (double) nv.value);
+            }
+            return;
+        }
+
+        if (cmd == "status")
+        {
+            r.setProperty ("playing", edit != nullptr && edit->getTransport().isPlaying());
+            r.setProperty ("position", edit != nullptr ? edit->getTransport().getPosition().inSeconds() : 0.0);
+            r.setProperty ("cpu", dm.getCpuUsage());
+            auto st = dm.getCPUStatistics();
+            r.setProperty ("cb_mean_ms", st.meanSeconds * 1000.0);
+            r.setProperty ("cb_max_ms", st.maximumSeconds * 1000.0);
+            r.setProperty ("callbacks", (juce::int64) tap->callbacks.load());
+            r.setProperty ("callback_samples", tap->lastNumSamples.load());
+            r.setProperty ("late_1_5x", (juce::int64) tap->late15.load());
+            r.setProperty ("late_2x", (juce::int64) tap->late20.load());
+            r.setProperty ("max_gap_ms", tap->maxGap.load());
+            r.setProperty ("master_peak_db", juce::Decibels::gainToDecibels (tap->masterPeak.exchange (0.0f), -120.0f));
+            auto* dev = adm.getCurrentAudioDevice();
+            r.setProperty ("xruns", dev != nullptr ? dev->getXRunCount() : -1);
+            juce::Array<var> meters;
+            for (auto& c : meterClients)
+                meters.add (juce::jmax (c->getAndClearAudioLevel (0).dB, c->getAndClearAudioLevel (1).dB));
+            r.setProperty ("meters_db", meters);
+            r.setProperty ("now", nowMs());
+            if (edit != nullptr)
+            {
+                auto* ctx = edit->getTransport().getCurrentPlaybackContext();
+                r.setProperty ("ctx", ctx != nullptr);
+                r.setProperty ("ctx_allocated", ctx != nullptr && ctx->isPlaybackGraphAllocated());
+                r.setProperty ("ctx_pending", ctx != nullptr && ctx->isPlayPending());
+                r.setProperty ("playhead_playing", ctx != nullptr && ctx->getNodePlayHead() != nullptr && ctx->getNodePlayHead()->isPlaying());
+                r.setProperty ("edit_loading", edit->isLoading());
+                if (auto* wo = dm.getDefaultWaveOutDevice())
+                    r.setProperty ("wave_out", wo->getName() + (wo->isEnabled() ? " (enabled)" : " (disabled)"));
+            }
+            return;
+        }
+
+        if (cmd == "reset_stats")
+        {
+            tap->resetCounters();
+            dm.restCPUStatistics();
+            return;
+        }
+
+        if (cmd == "blocks")
+        {
+            r.setProperty ("blocks", tap->blocksSince ((double) msg["since"], msg.hasProperty ("limit") ? (int) msg["limit"] : 4000));
+            return;
+        }
+
+        fail ("unknown command: " + cmd);
+    }
+
+    void describeDevice (juce::DynamicObject& r)
+    {
+        auto& dm = engine.getDeviceManager();
+        auto* dev = dm.deviceManager.getCurrentAudioDevice();
+        auto d = new juce::DynamicObject();
+        if (dev != nullptr)
+        {
+            d->setProperty ("type", dev->getTypeName());
+            d->setProperty ("name", dev->getName());
+            d->setProperty ("rate", dev->getCurrentSampleRate());
+            d->setProperty ("block", dev->getCurrentBufferSizeSamples());
+            d->setProperty ("output_latency_samples", dev->getOutputLatencyInSamples());
+            d->setProperty ("input_latency_samples", dev->getInputLatencyInSamples());
+            d->setProperty ("setup", dm.deviceManager.getAudioDeviceSetup().inputDeviceName + " / "
+                                       + dm.deviceManager.getAudioDeviceSetup().outputDeviceName);
+        }
+        d->setProperty ("engine_output_latency_ms", dm.getOutputLatencySeconds() * 1000.0);
+        d->setProperty ("block_ms", dm.getBlockSizeMs());
+        r.setProperty ("device", var (d));
+    }
+
+    static void setFxParam (te::Plugin& p, const juce::String& name, float v)
+    {
+        if (auto* eq = dynamic_cast<te::EqualiserPlugin*> (&p))
+        {
+            if (name == "low_gain")  eq->setLowGain (v);
+            else if (name == "mid1_gain") eq->setMidGain1 (v);
+            else if (name == "mid2_gain") eq->setMidGain2 (v);
+            else if (name == "high_gain") eq->setHighGain (v);
+            else if (name == "low_freq")  eq->setLowFreq (v);
+            else if (name == "high_freq") eq->setHighFreq (v);
+            else fail ("unknown eq param " + name);
+        }
+        else if (auto* rv = dynamic_cast<te::ReverbPlugin*> (&p))
+        {
+            if (name == "room")  rv->setRoomSize (v);
+            else if (name == "damp") rv->setDamp (v);
+            else if (name == "wet")  rv->setWet (v);
+            else if (name == "dry")  rv->setDry (v);
+            else if (name == "width") rv->setWidth (v);
+            else fail ("unknown reverb param " + name);
+        }
+    }
+
+    void clearEdit()
+    {
+        if (edit == nullptr) return;
+        edit->getTransport().stop (false, true);
+        auto tracks = te::getAudioTracks (*edit);
+        for (int i = 0; i < (int) meterClients.size() && i < tracks.size(); ++i)
+            if (auto* lm = tracks[i]->getLevelMeterPlugin())
+                lm->measurer.removeClient (*meterClients[(size_t) i]);
+        meterClients.clear();
+        edit.reset();
+    }
+
+    void loadSong (const var& msg, juce::DynamicObject& r)
+    {
+        clearEdit();
+        const auto t0 = nowMs();
+        auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("strata_poc.tracktionedit");
+        edit = te::createEmptyEdit (engine, tmp);
+        edit->playInStopEnabled = true;
+        const double bpm = msg.hasProperty ("bpm") ? (double) msg["bpm"] : 120.0;
+        edit->tempoSequence.getTempo (0)->setBpm (bpm);
+
+        auto* tracksVar = msg["tracks"].getArray();
+        if (tracksVar == nullptr) fail ("load needs tracks");
+        edit->ensureNumberOfAudioTracks (tracksVar->size());
+        auto tracks = te::getAudioTracks (*edit);
+        int clipCount = 0;
+        for (int i = 0; i < tracksVar->size(); ++i)
+        {
+            const auto& tv = (*tracksVar)[i];
+            auto* track = tracks[i];
+            track->setName (tv["name"].toString());
+            if (auto* clips = tv["clips"].getArray())
+            {
+                for (auto& cv : *clips)
+                {
+                    juce::File f (cv["file"].toString());
+                    te::AudioFile af (engine, f);
+                    if (! af.isValid()) fail ("cannot read " + f.getFullPathName());
+                    const double offset = (double) cv["offset"];
+                    double length = (double) cv["length"];
+                    if (length <= 0.0) length = af.getLength() - offset;
+                    const auto start = edit->tempoSequence.toTime (te::BeatPosition::fromBeats ((double) cv["beat"]));
+                    te::ClipPosition pos { te::TimeRange (start, te::TimeDuration::fromSeconds (length)),
+                                           te::TimeDuration::fromSeconds (offset) };
+                    if (track->insertWaveClip (f.getFileNameWithoutExtension(), f, pos, false) == nullptr)
+                        fail ("insert failed for " + f.getFullPathName());
+                    ++clipCount;
+                }
+            }
+            if (tv.hasProperty ("gain_db")) track->getVolumePlugin()->setVolumeDb ((float) (double) tv["gain_db"]);
+            if (tv.hasProperty ("pan"))     track->getVolumePlugin()->setPan ((float) (double) tv["pan"]);
+            if (tv.hasProperty ("mute"))    track->setMute ((bool) tv["mute"]);
+
+            auto c = std::make_unique<te::LevelMeasurer::Client>();
+            if (auto* lm = track->getLevelMeterPlugin()) lm->measurer.addClient (*c);
+            meterClients.push_back (std::move (c));
+        }
+        // Tracktion notices edit changes on a timer and then rebuilds the playback graph,
+        // which cancels a play() that arrives in between (seen: play straight after load
+        // was silently dropped). Flush and let the deferred rebuild happen before replying.
+        edit->dispatchPendingUpdatesSynchronously();
+        for (int i = 0; i < 10; ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (30);
+        edit->getTransport().ensureContextAllocated (true);
+        r.setProperty ("tracks", tracksVar->size());
+        r.setProperty ("clips", clipCount);
+        r.setProperty ("length_s", edit->getLength().inSeconds());
+        r.setProperty ("load_ms", nowMs() - t0);
+    }
+
+    //==============================================================================
+    const int port;
+    te::Engine engine;
+    std::unique_ptr<te::Edit> edit;
+    OutputTap* tap = nullptr;
+    std::vector<std::unique_ptr<te::LevelMeasurer::Client>> meterClients;
+
+    std::unique_ptr<juce::StreamingSocket> listener;
+    juce::CriticalSection writeLock;
+    juce::StreamingSocket* client = nullptr;
+};
+
+//==============================================================================
+int main (int argc, char* argv[])
+{
+    int port = 47800;
+    for (int i = 1; i + 1 < argc; ++i)
+        if (juce::String (argv[i]) == "--port") port = juce::String (argv[i + 1]).getIntValue();
+
+    juce::ScopedJuceInitialiser_GUI init;
+    {
+        Server server (port);
+        juce::MessageManager::getInstance()->runDispatchLoop();
+    }
+    return 0;
+}

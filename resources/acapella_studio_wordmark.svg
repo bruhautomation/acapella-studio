@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+  <defs>
+    <linearGradient id="l1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFC857"/><stop offset="1" stop-color="#FF9F45"/></linearGradient>
+    <linearGradient id="l2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF5E5B"/></linearGradient>
+    <linearGradient id="l3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF5A72"/><stop offset="1" stop-color="#E5479E"/></linearGradient>
+    <linearGradient id="l4" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C64FD8"/><stop offset="1" stop-color="#8B5CFF"/></linearGradient>
+    <linearGradient id="l5" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6E6BFF"/><stop offset="1" stop-color="#3FA7FF"/></linearGradient>
+  </defs>
+  <rect width="1280" height="320" fill="#0B0E14"/>
+  <g transform="translate(60,40) scale(0.47)">
+    <rect x="150" y="112" width="250" height="44" rx="22" fill="url(#l1)"/>
+    <rect x="112" y="178" width="168" height="44" rx="22" fill="url(#l2)"/>
+    <rect x="150" y="244" width="212" height="44" rx="22" fill="url(#l3)"/>
+    <rect x="232" y="310" width="168" height="44" rx="22" fill="url(#l4)"/>
+    <rect x="112" y="376" width="250" height="44" rx="22" fill="url(#l5)"/>
+  </g>
+  <text x="330" y="196" font-family="Segoe UI" font-size="100" font-weight="600" letter-spacing="10" fill="#EEF1F7">ACAPELLA STUDIO</text>
+  <text x="336" y="246" font-family="Segoe UI" font-size="30" font-weight="400" letter-spacing="8" fill="#8C95A8">HEAR BETWEEN THE LAYERS</text>
+</svg>

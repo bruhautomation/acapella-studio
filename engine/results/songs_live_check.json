@@ -1,0 +1,72 @@
+[
+ {
+  "song": "Demo Song.acapproj",
+  "engine": "EngineClient",
+  "realtime": true,
+  "audio": "in: Microphone (Yeti Stereo Microphone) (Windows WASAPI)  |  out: Speakers (Yeti Stereo Microphone) (Windows WASAPI)  \u00b7  real-time engine",
+  "sync_s": 0.28,
+  "played_s": 8.8,
+  "master_peak": 0.798,
+  "cpu_max": 0.032,
+  "xruns": 0,
+  "state": "stopped",
+  "warnings": [],
+  "server_left_running": false
+ },
+ {
+  "song": "God Rest Ye - ElevenLabs voices 2026-12-01 1529.acapproj",
+  "engine": "EngineClient",
+  "realtime": true,
+  "audio": "in: Microphone (Yeti Stereo Microphone) (Windows WASAPI)  |  out: Speakers (Yeti Stereo Microphone) (Windows WASAPI)  \u00b7  real-time engine",
+  "sync_s": 0.91,
+  "played_s": 9.77,
+  "master_peak": 0.815,
+  "cpu_max": 0.034,
+  "xruns": 0,
+  "state": "playing",
+  "warnings": [],
+  "server_left_running": false
+ },
+ {
+  "song": "Mary Did You Know - AI voice 2026-12-01 1040.acapproj",
+  "engine": "EngineClient",
+  "realtime": true,
+  "audio": "in: Microphone (Yeti Stereo Microphone) (Windows WASAPI)  |  out: Speakers (Yeti Stereo Microphone) (Windows WASAPI)  \u00b7  real-time engine",
+  "sync_s": 0.93,
+  "played_s": 9.79,
+  "master_peak": 0.583,
+  "cpu_max": 0.034,
+  "xruns": 0,
+  "state": "playing",
+  "warnings": [],
+  "server_left_running": false
+ },
+ {
+  "song": "Mary Did You Know - from sheet music.acapproj",
+  "engine": "EngineClient",
+  "realtime": true,
+  "audio": "in: Microphone (Yeti Stereo Microphone) (Windows WASAPI)  |  out: Speakers (Yeti Stereo Microphone) (Windows WASAPI)  \u00b7  real-time engine",
+  "sync_s": 0.83,
+  "played_s": 9.77,
+  "master_peak": 0.15,
+  "cpu_max": 0.028,
+  "xruns": 0,
+  "state": "playing",
+  "warnings": [],
+  "server_left_running": false
+ },
+ {
+  "song": "Mary Did You Know - Pentatonix.acapproj",
+  "engine": "EngineClient",
+  "realtime": true,
+  "audio": "in: Microphone (Yeti Stereo Microphone) (Windows WASAPI)  |  out: Speakers (Yeti Stereo Microphone) (Windows WASAPI)  \u00b7  real-time engine",
+  "sync_s": 3.99,
+  "played_s": 9.75,
+  "master_peak": 0.257,
+  "cpu_max": 0.033,
+  "xruns": 0,
+  "state": "playing",
+  "warnings": [],
+  "server_left_running": false
+ }
+]

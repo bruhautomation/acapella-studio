@@ -1,0 +1,81 @@
+device: {"type": "Windows Audio (Low Latency Mode)", "name": "Speakers (Yeti Stereo Microphone)", "rate": 48000.0, "block": 480, "output_latency_samples": 480, "input_latency_samples": 0, "setup": " / Speakers (Yeti Stereo Microphone)", "engine_output_latency_ms": 10.0, "block_ms": 10.0}
+loaded 5 tracks, 5 clips, 244.5 s, in 316 ms
+{
+ "engine": "tracktion-poc",
+ "block": 480,
+ "sample_rate": 48000.0,
+ "seconds": 29.1,
+ "device": "Speakers (Yeti Stereo Microphone) (Windows Audio (Low Latency Mode))",
+ "device_output_latency_ms": 10.0,
+ "engine_output_latency_ms": 10.0,
+ "callbacks": 2908,
+ "mean_callback_ms": 0.065,
+ "slowest_callback_ms": 0.25,
+ "max_gap_ms": 10.7,
+ "gaps_over_1_5x": 0,
+ "gaps_over_2x": 0,
+ "xruns": null,
+ "engine_cpu_mean": 0.0065,
+ "engine_cpu_max": 0.0083,
+ "cpu_percent_one_core": 3.5,
+ "rtt_median_ms": 0.3,
+ "fx_insert_event": 4,
+ "summary": {
+  "fader_down": {
+   "n": 3,
+   "detected": 3,
+   "heard_median_ms": 53.2,
+   "heard_max_ms": 55.6,
+   "applied_median_ms": 0.2,
+   "rtt_median_ms": 0.3
+  },
+  "fader_up": {
+   "n": 3,
+   "detected": 3,
+   "heard_median_ms": 11.5,
+   "heard_max_ms": 16.4,
+   "applied_median_ms": 0.3,
+   "rtt_median_ms": 0.32
+  },
+  "mute_on": {
+   "n": 3,
+   "detected": 3,
+   "heard_median_ms": 13.8,
+   "heard_max_ms": 16.7,
+   "applied_median_ms": 0.2,
+   "rtt_median_ms": 0.28
+  },
+  "mute_off": {
+   "n": 3,
+   "detected": 3,
+   "heard_median_ms": 6.7,
+   "heard_max_ms": 8.8,
+   "applied_median_ms": 0.2,
+   "rtt_median_ms": 0.29
+  },
+  "fx_on": {
+   "n": 2,
+   "detected": 2,
+   "heard_median_ms": 3543.1,
+   "heard_max_ms": 3553.5,
+   "applied_median_ms": 0.6,
+   "rtt_median_ms": 0.52
+  },
+  "fx_off": {
+   "n": 2,
+   "detected": 2,
+   "heard_median_ms": 283.5,
+   "heard_max_ms": 559.6,
+   "applied_median_ms": 0.3,
+   "rtt_median_ms": 0.31
+  }
+ },
+ "meters_last": [
+  -42.05619430541992,
+  -24.26804542541504,
+  -22.010669708251953,
+  -14.613521575927734,
+  -12.714784622192383
+ ],
+ "server_log": "READY port=47800\r\n"
+}

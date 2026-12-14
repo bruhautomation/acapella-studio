@@ -1,0 +1,56 @@
+# Packaging Acapella Studio
+
+## Windows (tested)
+
+```
+.venv\Scripts\python -m pip install -r packaging\requirements-build.txt
+.venv\Scripts\python packaging\build_windows.py
+```
+
+- `dist\AcapellaStudio\AcapellaStudio.exe`: the app, one folder (PyInstaller, `packaging\acapella_studio.spec`).
+- `dist\installer\AcapellaStudio-<version>-setup.exe`: the installer (Inno Setup 6,
+  `packaging\acapella_studio.iss`), made only if `ISCC.exe` is installed, with `SHA256SUMS.txt` beside it.
+  Installs per user by default; the first page offers all users.
+- `--console` builds the app with a console window, to see a traceback when it will not start.
+- The version comes from `acapella\version.py`. Never change the `AppId` in `acapella_studio.iss`: it is
+  what lets the installer upgrade the old Strata installs in place (it also removes the old `Strata.exe`
+  and its shortcuts).
+
+Before building, build the real-time engine (`engine\README.md`): the spec bundles
+`engine\build\strata_audio_server_artefacts\Release\strata_audio_server.exe` into `_internal\engine`.
+
+## macOS (not yet tested)
+
+`packaging/build_macos.py` makes `dist/Acapella Studio.app` and `dist/installer/AcapellaStudio-<version>.dmg`.
+It has only been written, never run: the first Mac build will need fixing. Known gaps:
+
+- The engine is built with JUCE's CoreAudio backend; nothing in it has been tried on a Mac.
+- The app is not signed or notarised (that needs a paid Apple Developer ID), so macOS warns on first
+  open: right-click the app and choose Open.
+- The in-app updater cannot install on a Mac; it offers the download page instead.
+
+## What the packaged app leaves out
+
+The `ai\` engine (PyTorch and the voice models, about 12 GB: Arrange's melody, "From a recording", sheet
+music, AI voices, speaking to the assistant), which needs its own Python environment. The installed app
+looks for it in `ACAPELLA_AI_DIR`, the folder chosen with "Locate the AI engine..." (shown beside any
+"not installed" message, kept in preferences), `ai\` beside `AcapellaStudio.exe`, and the source tree the
+build was made from (`_internal\ai_location.txt`, written by `build_windows.py`).
+It also leaves out the app's Python source (the Claude assistant's "read the app's code" tools find nothing
+in a packaged app). Songs are kept in Documents\Acapella Studio and settings in %APPDATA%\Acapella Studio,
+so neither is touched by installing, upgrading or uninstalling. The first run after the rename moves
+Documents\Strata and copies %APPDATA%\Strata (acapella/core/prefs.py).
+
+## Releasing on GitHub
+
+1. Add the new version's section to `CHANGELOG.md` and set `acapella/version.py`. Commit.
+2. `git tag v<version>` and push the tag. `.github/workflows/release.yml` builds the Windows installer
+   (and tries the Mac disk image) and puts them on a **draft** release with `SHA256SUMS.txt`.
+   Or build locally and attach `dist\installer\*` (installer and `SHA256SUMS.txt`) to a release by hand.
+3. Paste the changelog section into the release notes and publish.
+
+The app checks `https://api.github.com/repos/bruhautomation/acapella-studio/releases/latest` (once a day
+at most; Help > Check for updates... any time) and offers a newer version with its notes. "Update now"
+downloads the installer, checks it against `SHA256SUMS.txt` (an installer without a matching line is
+refused), closes the app the normal way (so unsaved songs prompt) and runs the installer silently, which
+reopens the app. `ACAPELLA_UPDATE_REPO=owner/name` points it at another repository, for testing.

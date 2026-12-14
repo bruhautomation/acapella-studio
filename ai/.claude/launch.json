@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "acapella-studio",
+      "runtimeExecutable": "B:\\coco\\acapella-studio\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["studio.py", "--no-browser"],
+      "port": 7860
+    }
+  ]
+}

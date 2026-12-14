@@ -1,0 +1,29 @@
+# --- core numerics ---
+numpy>=1.26,<3
+scipy>=1.11
+
+# --- audio I/O ---
+sounddevice>=0.4.6      # PortAudio bindings; Windows wheels ship an ASIO-enabled PortAudio
+soundfile>=0.12.1       # libsndfile: wav/flac/ogg read+write
+
+# --- analysis / DSP ---
+librosa>=0.10.1         # pYIN f0, onset detection, feature extraction
+pyloudnorm>=0.1.1       # ITU-R BS.1770 LUFS metering
+
+# --- effects, mastering, VST3 hosting ---
+pedalboard>=0.9.12      # JUCE-backed FX + Rubber Band time/pitch + VST3 host
+
+# --- score ---
+mido>=1.3.2             # MIDI file parsing / tempo map / markers
+
+# --- UI ---
+PySide6>=6.6            # Qt 6
+pyqtgraph>=0.13.3       # fast waveform / pitch-curve plotting
+
+# --- Claude assistant (Claude > Talk to Claude) ---
+anthropic>=2.15        # Claude API (Anthropic Python SDK)
+keyring>=25            # the API key in Windows Credential Manager / macOS Keychain
+
+# --- dev ---
+pytest>=8.0
+pytest-xdist>=3.5        # `pytest -n auto`: the suite is long enough to want it

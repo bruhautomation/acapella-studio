@@ -1,0 +1,54 @@
+# Python environments and caches
+.venv/
+ai/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Build output (rebuild with the cmake lines in engine/server and engine/fx CMakeLists.txt)
+engine/build/
+engine/build_fx/
+
+# Third-party code fetched separately (see engine/README.md)
+#  - tracktion_engine is a git submodule (.gitmodules)
+#  - the ASIO SDK comes from Steinberg: unzip it to engine/third_party/asiosdk/extracted/
+engine/third_party/asiosdk/
+
+# AI engine: models, vendored apps and personal data are large or private
+ai/models/
+ai/vendor/
+ai/projects/
+ai/voices/
+ai/testdata/
+
+# Your own songs, imports and code backups (personal / copyrighted material)
+projects/
+imports/
+backups-code/
+
+# Shortcuts and OS clutter
+*.lnk
+Thumbs.db
+desktop.ini
+.DS_Store
+**/.claude/settings.local.json
+
+# Generated tool output and caches (re-created by the tools)
+tools/.cache/
+tools/musicality_audit/_scratch/
+tools/musicality_audit/out/
+tools/musicality_audit/cache/
+tools/musicality_audit/out_before_fixes/
+
+# Packaged builds (packaging/build_windows.py)
+dist/
+build/
+
+# Copyrighted arrangements used only by the local musicality audit: never published
+tools/musicality_audit/refs/mdyk_*.acap
+
+# Not published: QA screenshots (they show whatever song was open), a local reference arrangement of
+# unknown source, and an unrelated project that ended up in library/.
+engine/results/**/*.png
+tools/musicality_audit/refs/godrest.acap
+library/WonderWhy/

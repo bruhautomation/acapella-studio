@@ -1,0 +1,57 @@
+{
+ "file": "source MP3.mp3",
+ "duration_s": 244.09,
+ "tempo_bpm": 103.36,
+ "key": "F# minor",
+ "singers_detected": 6,
+ "has_bass_singer": true,
+ "has_vocal_percussion": true,
+ "parts": [
+  {
+   "name": "Lead",
+   "notes": 275,
+   "active": 0.645,
+   "lowest": "F#3",
+   "highest": "F#5",
+   "stem": "stems/Lead.wav"
+  },
+  {
+   "name": "Soprano",
+   "notes": 314,
+   "active": 0.766,
+   "lowest": "C#3",
+   "highest": "G5",
+   "stem": "stems/Soprano.wav"
+  },
+  {
+   "name": "Alto",
+   "notes": 288,
+   "active": 0.62,
+   "lowest": "C#3",
+   "highest": "B4",
+   "stem": "stems/Alto.wav"
+  },
+  {
+   "name": "Tenor",
+   "notes": 276,
+   "active": 0.637,
+   "lowest": "B2",
+   "highest": "B4",
+   "stem": "stems/Tenor.wav"
+  },
+  {
+   "name": "Bass",
+   "notes": 224,
+   "active": 0.673,
+   "lowest": "B1",
+   "highest": "C#4",
+   "stem": "stems/Bass.wav"
+  },
+  {
+   "name": "Vocal Percussion",
+   "notes": 167,
+   "drum": true,
+   "stem": "stems/Vocal Percussion.wav"
+  }
+ ]
+}

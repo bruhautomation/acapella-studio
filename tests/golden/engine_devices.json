@@ -1,0 +1,95 @@
+[
+ {
+  "type": "Windows Audio",
+  "outputs": [
+   "Speakers (Yeti Stereo Microphone)",
+   "ASUS PB278 (NVIDIA High Definition Audio)",
+   "Speakers (NVIDIA Broadcast)",
+   "Speakers (Steam Streaming Microphone)",
+   "Speakers (Steam Streaming Speakers)",
+   "Realtek Digital Output (Realtek(R) Audio)",
+   "Speakers (Sonic Studio Virtual Mixer)"
+  ],
+  "inputs": [
+   "Microphone (Yeti Stereo Microphone)",
+   "Stereo Mix (Realtek(R) Audio)",
+   "Microphone (Steam Streaming Microphone)",
+   "Microphone (Sonic Studio Virtual Mixer)",
+   "Microphone (NVIDIA Broadcast)"
+  ]
+ },
+ {
+  "type": "Windows Audio (Exclusive Mode)",
+  "outputs": [
+   "Speakers (Yeti Stereo Microphone)",
+   "ASUS PB278 (NVIDIA High Definition Audio)",
+   "Speakers (NVIDIA Broadcast)",
+   "Speakers (Steam Streaming Microphone)",
+   "Speakers (Steam Streaming Speakers)",
+   "Realtek Digital Output (Realtek(R) Audio)",
+   "Speakers (Sonic Studio Virtual Mixer)"
+  ],
+  "inputs": [
+   "Microphone (Yeti Stereo Microphone)",
+   "Stereo Mix (Realtek(R) Audio)",
+   "Microphone (Steam Streaming Microphone)",
+   "Microphone (Sonic Studio Virtual Mixer)",
+   "Microphone (NVIDIA Broadcast)"
+  ]
+ },
+ {
+  "type": "Windows Audio (Low Latency Mode)",
+  "outputs": [
+   "Speakers (Yeti Stereo Microphone)",
+   "ASUS PB278 (NVIDIA High Definition Audio)",
+   "Speakers (NVIDIA Broadcast)",
+   "Speakers (Steam Streaming Microphone)",
+   "Speakers (Steam Streaming Speakers)",
+   "Realtek Digital Output (Realtek(R) Audio)",
+   "Speakers (Sonic Studio Virtual Mixer)"
+  ],
+  "inputs": [
+   "Microphone (Yeti Stereo Microphone)",
+   "Stereo Mix (Realtek(R) Audio)",
+   "Microphone (Steam Streaming Microphone)",
+   "Microphone (Sonic Studio Virtual Mixer)",
+   "Microphone (NVIDIA Broadcast)"
+  ]
+ },
+ {
+  "type": "DirectSound",
+  "outputs": [
+   "Primary Sound Driver",
+   "Speakers (Yeti Stereo Microphone)",
+   "ASUS PB278 (NVIDIA High Definition Audio)",
+   "Speakers (NVIDIA Broadcast)",
+   "Speakers (Steam Streaming Microphone)",
+   "Speakers (Steam Streaming Speakers)",
+   "Realtek Digital Output (Realtek(R) Audio)",
+   "Speakers (Sonic Studio Virtual Mixer)"
+  ],
+  "inputs": [
+   "Primary Sound Capture Driver",
+   "Microphone (Yeti Stereo Microphone)",
+   "Stereo Mix (Realtek(R) Audio)",
+   "Microphone (Steam Streaming Microphone)",
+   "Microphone (Sonic Studio Virtual Mixer)",
+   "Microphone (NVIDIA Broadcast)"
+  ]
+ },
+ {
+  "type": "ASIO",
+  "outputs": [
+   "FL Studio ASIO",
+   "Focusrite Thunderbolt ASIO",
+   "Focusrite USB ASIO",
+   "Realtek ASIO"
+  ],
+  "inputs": [
+   "FL Studio ASIO",
+   "Focusrite Thunderbolt ASIO",
+   "Focusrite USB ASIO",
+   "Realtek ASIO"
+  ]
+ }
+]

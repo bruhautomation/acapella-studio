@@ -1,0 +1,70 @@
+{
+ "engine": "tracktion-app",
+ "block": 256,
+ "sample_rate": 48000.0,
+ "seconds": 58.2,
+ "device": "Speakers (Yeti Stereo Microphone) (Windows Audio)",
+ "device_output_latency_ms": 5.33,
+ "first_sync_s": 3.29,
+ "callbacks": 10905,
+ "mean_callback_ms": 0.157,
+ "slowest_callback_ms": 1.15,
+ "max_gap_ms": 10.9,
+ "gaps_over_2x": 2,
+ "xruns": 0,
+ "underruns": 0,
+ "capture_glitches": 0,
+ "engine_cpu": 0.0299,
+ "cpu_percent_one_core": 15.6,
+ "summary": {
+  "fader_down": {
+   "n": 6,
+   "detected": 6,
+   "heard_median_ms": 184.2,
+   "heard_max_ms": 220.0,
+   "applied_median_ms": 8.7,
+   "rtt_median_ms": 8.73
+  },
+  "fader_up": {
+   "n": 6,
+   "detected": 6,
+   "heard_median_ms": 11.5,
+   "heard_max_ms": 15.4,
+   "applied_median_ms": 8.5,
+   "rtt_median_ms": 8.49
+  },
+  "mute_on": {
+   "n": 6,
+   "detected": 6,
+   "heard_median_ms": 172.8,
+   "heard_max_ms": 236.2,
+   "applied_median_ms": 8.4,
+   "rtt_median_ms": 8.44
+  },
+  "mute_off": {
+   "n": 6,
+   "detected": 6,
+   "heard_median_ms": 13.2,
+   "heard_max_ms": 17.7,
+   "applied_median_ms": 8.9,
+   "rtt_median_ms": 8.94
+  },
+  "fx_on": {
+   "n": 5,
+   "detected": 5,
+   "heard_median_ms": 18.7,
+   "heard_max_ms": 29.1,
+   "applied_median_ms": 13.2,
+   "rtt_median_ms": 13.16
+  },
+  "fx_off": {
+   "n": 5,
+   "detected": 5,
+   "heard_median_ms": 13.8,
+   "heard_max_ms": 15.2,
+   "applied_median_ms": 13.6,
+   "rtt_median_ms": 13.62
+  }
+ },
+ "warnings": []
+}
