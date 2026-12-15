@@ -44,7 +44,7 @@ class AboutDialog(QDialog):
                                       Qt.TransformationMode.SmoothTransformation))
         head.addWidget(mark)
         title = QLabel(f"<h2 style='margin:0'>Acapella Studio</h2>"
-                       f"<div>Version {__version__}</div><div><i>Hear between the layers.</i></div>")
+                       f"<div>Version {__version__}</div><div><i>Be the whole choir.</i></div>")
         title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         head.addWidget(title, 1)
         lay.addLayout(head)

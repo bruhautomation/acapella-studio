@@ -1,7 +1,7 @@
 # Acapella Studio
 ![Acapella Studio](resources/acapella_studio_wordmark.png)
 
-*Hear between the layers.*
+*Be the whole choir.*
 
 
 A DAW built for one job: turning a MIDI score of an a cappella arrangement into a
