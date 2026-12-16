@@ -29,9 +29,11 @@ one and download the file for your computer from its **Assets** list, at the bot
 | Your computer | Download | Then |
 |---|---|---|
 | **Windows** 10 or 11, 64-bit | `AcapellaStudio-<version>-setup.exe` | Run it. Windows may say the publisher is unknown (the installer isn't code-signed yet): choose **More info → Run anyway**. |
+| **Mac** with Apple silicon (M1 or later), macOS 11+ | `AcapellaStudio-<version>.dmg` | Open it and drag **Acapella Studio** into **Applications**. The first time, macOS says it can't check the app (it isn't signed by Apple yet): choose **Done**, then **System Settings → Privacy & Security → Open Anyway**. Allow the microphone when asked. New on Mac, so please [report anything odd](https://github.com/bruhautomation/acapella-studio/issues/new/choose). |
 
 You don't need anything else: no Python, no Git. Once it's installed, **Help → Check for
-updates…** finds new versions here and installs them for you. Each release also has
+updates…** finds new versions here and installs them for you (on a Mac it opens the new release for
+you to download). Each release also has
 `SHA256SUMS.txt`, a checksum for every file.
 
 Step-by-step guides: [Quick Start](https://bruhautomation.com/acapella-studio/quickstart/) ·
@@ -184,8 +186,8 @@ or
 
 ### On a Mac
 
-The app is plain Python and Qt, so it runs on macOS too (not yet tried on a
-real Mac, so report anything odd):
+Most Mac users should [download the .dmg](https://github.com/bruhautomation/acapella-studio/releases/latest)
+instead. To run from source (the app is plain Python and Qt):
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt

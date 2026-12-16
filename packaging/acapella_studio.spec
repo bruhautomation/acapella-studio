@@ -13,8 +13,6 @@ import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
-from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable,
-                                                  VarFileInfo, VarStruct, VSVersionInfo)
 
 #: ACAPELLA_CONSOLE=1 (build_windows.py --console) builds a variant with a console, to see tracebacks.
 CONSOLE = os.environ.get("ACAPELLA_CONSOLE") == "1"
@@ -71,9 +69,13 @@ hiddenimports = (
 excludes = ["torch", "torchaudio", "torchvision", "tensorflow", "tkinter", "_tkinter", "matplotlib",
             "IPython", "pytest", "_pytest", "tests", "ai", "PyQt5", "PyQt6", "PySide2"]
 
-# --- version resource (Explorer > Properties > Details) -------------------------------------------
+# --- version resource (Explorer > Properties > Details; Windows only) -----------------------------
+# PyInstaller's win32 helpers need pefile, which is only installed on Windows.
+if not MAC:
+    from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+                                                      VarFileInfo, VarStruct, VSVersionInfo)
 parts = tuple((list(map(int, re.findall(r"\d+", VERSION))) + [0, 0, 0, 0])[:4])
-version_info = VSVersionInfo(
+version_info = None if MAC else VSVersionInfo(
     ffi=FixedFileInfo(filevers=parts, prodvers=parts),
     kids=[
         StringFileInfo([StringTable("040904B0", [
