@@ -1,0 +1,44 @@
+# Builds the macOS disk image on its own, without making a release: run it from the Actions tab
+# (or push to a mac-* branch) to check the Mac build. The DMG is kept as the run's "macos" artifact.
+name: macOS DMG
+
+on:
+  push:
+    branches: ["mac-*"]
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-15   # Apple Silicon (macos-14 is retired)
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the real-time engine
+        run: |
+          cmake -S engine/server -B engine/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build engine/build --target strata_audio_server --parallel
+          find engine/build/strata_audio_server_artefacts -maxdepth 3 | head -20
+      - name: Build the app and disk image
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r packaging/requirements-build.txt pillow
+          python packaging/build_macos.py
+      - name: Smoke test the packaged app
+        run: |
+          app="dist/Acapella Studio.app"
+          ls "$app/Contents/MacOS" | head
+          engine=$(find "$app" -name strata_audio_server -type f | head -1)
+          echo "engine: $engine"; file "$engine"
+          QT_QPA_PLATFORM=offscreen "$app/Contents/MacOS/AcapellaStudio" > smoke.log 2>&1 &
+          pid=$!; sleep 45
+          if kill -0 $pid 2>/dev/null; then echo "App still running after 45 s: OK"; kill $pid; else echo "App exited early"; cat smoke.log; exit 1; fi
+          tail -40 smoke.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/installer/*
