@@ -18,6 +18,27 @@ GNU General Public License, version 3 ([LICENSE](LICENSE)); the projects it is b
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). (For a while it was called *Strata*: songs in
 `Documents\Strata`, settings and a saved Claude key are carried over the first time it starts.)
 
+## ⬇️ Download
+
+### **[Get the latest version from Releases →](https://github.com/bruhautomation/acapella-studio/releases/latest)**
+
+Every version is published on this repository's
+[**Releases**](https://github.com/bruhautomation/acapella-studio/releases) page. Open the newest
+one and download the file for your computer from its **Assets** list, at the bottom:
+
+| Your computer | Download | Then |
+|---|---|---|
+| **Windows** 10 or 11, 64-bit | `AcapellaStudio-<version>-setup.exe` | Run it. Windows may say the publisher is unknown (the installer isn't code-signed yet): choose **More info → Run anyway**. |
+
+You don't need anything else: no Python, no Git. Once it's installed, **Help → Check for
+updates…** finds new versions here and installs them for you. Each release also has
+`SHA256SUMS.txt`, a checksum for every file.
+
+Step-by-step guides: [Quick Start](https://bruhautomation.com/acapella-studio/quickstart/) ·
+[User Guide](https://bruhautomation.com/acapella-studio/guide/).
+
+The rest of this README is for running Acapella Studio from source and for developers.
+
 ---
 
 ## Getting started
@@ -146,6 +167,10 @@ Set up audio**:
 - Each instrument track's header has a **Plays from** box for picking a keyboard.
 - The **MIDI** light in the transport flashes when notes arrive.
 
+### Running from source
+
+Most people should [download the installer](#️-download) instead. To run the code itself on
+Windows, after making `.venv` and installing `requirements.txt`:
 
 ```bash
 "Acapella Studio.bat"
