@@ -1,0 +1,56 @@
+name: Bug report
+description: Something doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The quickest way is **Help > Report a bug...** in the app: it collects the log and
+        your computer's details for you. Paste what it gives you below.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open the demo song
+        2. Arm the Lead track and press Record
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Acapella Studio version
+      description: Help > About shows it.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Computer
+      options:
+        - Windows 11
+        - Windows 10
+        - Mac (Apple silicon)
+        - Mac (Intel)
+        - Linux, running from source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: audio
+    attributes:
+      label: Microphone or audio interface
+      placeholder: "Focusrite Scarlett 2i2, ASIO, 256 samples"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or bug report from the app
+      description: From Help > Report a bug... Screenshots and short recordings help too.
+      render: text
