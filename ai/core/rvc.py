@@ -249,14 +249,14 @@ def train(work: Path, voice: str, epochs: int, progress: Progress = _noop,
     ckpt = out / "train_state.pth"
     start = 0
     if ckpt.exists():
-        st = torch.load(ckpt, map_location=device, weights_only=False)
+        st = torch.load(ckpt, map_location=device, weights_only=True)    # may come from an imported voice
         g.load_state_dict(st["g"]); d.load_state_dict(st["d"])
         opt_g.load_state_dict(st["opt_g"]); opt_d.load_state_dict(st["opt_d"])
         start = int(st["epoch"])
     else:
-        g.load_state_dict(torch.load(RVC_MODELS / "f0G40k.pth", map_location=device, weights_only=False)["model"],
+        g.load_state_dict(torch.load(RVC_MODELS / "f0G40k.pth", map_location=device, weights_only=True)["model"],
                           strict=False)
-        d.load_state_dict(torch.load(RVC_MODELS / "f0D40k.pth", map_location=device, weights_only=False)["model"],
+        d.load_state_dict(torch.load(RVC_MODELS / "f0D40k.pth", map_location=device, weights_only=True)["model"],
                           strict=False)
     sch_g = torch.optim.lr_scheduler.ExponentialLR(opt_g, 0.999875, last_epoch=start - 1 if start else -1)
     sch_d = torch.optim.lr_scheduler.ExponentialLR(opt_d, 0.999875, last_epoch=start - 1 if start else -1)
@@ -356,7 +356,7 @@ def _generator(voice: str):
     key = (voice, path.stat().st_mtime)
     if key not in _G:
         _G.clear()
-        ck = torch.load(path, map_location="cpu", weights_only=False)
+        ck = torch.load(path, map_location="cpu", weights_only=True)     # voices can be imported (.acapvoice)
         g = SynthesizerTrnMs768NSFsid(**ck["args"], is_half=False)
         g.load_state_dict(ck["weight"], strict=False)
         g = g.to(_device()).float().eval()
