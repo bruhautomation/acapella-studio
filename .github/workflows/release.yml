@@ -22,7 +22,7 @@ env:
 
 jobs:
   windows:
-    runs-on: windows-latest
+    runs-on: windows-2022   # has Visual Studio 2022; windows-latest no longer does
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +58,7 @@ jobs:
           path: dist/installer/*.exe
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15   # macos-14 runners are retired
     timeout-minutes: 90
     continue-on-error: true   # untested: a failure here must not hold back the Windows release
     steps:
