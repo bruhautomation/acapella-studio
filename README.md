@@ -169,7 +169,7 @@ Set up audio**:
 
 ### Running from source
 
-Most people should [download the installer](#️-download) instead. To run the code itself on
+Most people should [download the installer](https://github.com/bruhautomation/acapella-studio/releases/latest) instead. To run the code itself on
 Windows, after making `.venv` and installing `requirements.txt`:
 
 ```bash
