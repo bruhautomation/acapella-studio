@@ -9,7 +9,7 @@ on:
 
 jobs:
   macos:
-    runs-on: macos-14   # Apple Silicon
+    runs-on: macos-15   # Apple Silicon (macos-14 is retired)
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
