@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Download Acapella Studio
+    url: https://github.com/bruhautomation/acapella-studio/releases/latest
+    about: The installers are on the Releases page, under Assets.
+  - name: Quick Start and User Guide
+    url: https://bruhautomation.com/acapella-studio/
+    about: Installing, first recording, and answers to common problems.
+  - name: Questions and ideas
+    url: https://github.com/bruhautomation/acapella-studio/discussions
+    about: Ask how to do something, or share a song or an idea.
+  - name: Report a security problem
+    url: https://github.com/bruhautomation/acapella-studio/security/policy
+    about: Please report security problems privately, not as an issue.
