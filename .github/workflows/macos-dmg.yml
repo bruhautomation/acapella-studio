@@ -38,7 +38,7 @@ jobs:
           pid=$!; sleep 45
           if kill -0 $pid 2>/dev/null; then echo "App still running after 45 s: OK"; kill $pid; else echo "App exited early"; cat smoke.log; exit 1; fi
           tail -40 smoke.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: dist/installer/*
