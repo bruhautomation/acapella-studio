@@ -34,7 +34,7 @@ class Singer:
         self.fp16 = fp16 and self.device == "cuda"
         self.config = load_config(str(paths.SOULX_CONFIG))
         model = SoulXSinger(self.config)
-        ckpt = torch.load(str(paths.SOULX_MODEL), weights_only=False, map_location="cpu")
+        ckpt = torch.load(str(paths.SOULX_MODEL), weights_only=True, map_location="cpu")
         model.load_state_dict(ckpt["state_dict"], strict=True)
         del ckpt
         model = model.to(self.device)
