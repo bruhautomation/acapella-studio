@@ -55,7 +55,7 @@ def test_formant_shift_still_works_through_the_reference_path():
     assert np.array_equal(fast, ref)
 
 
-@pytest.mark.bench  # timing: machine-dependent, run with `pytest -m bench` (see README)
+@pytest.mark.bench  # timing: machine-dependent, run with `pytest -m bench` (see docs/development.md)
 def test_the_kernel_is_fast_and_does_not_hold_the_interpreter_lock():
     """The kernel itself must run without the interpreter lock: two renders on two threads then
     overlap (a lock-holding loop would serialise them), which is what keeps the audio callback --

@@ -25,5 +25,6 @@ If you cannot agree to this, please open an issue describing the change instead 
 
 ## Working on the code
 
-See the README for running from source, `tests/` (`pytest`) for the test suite, `engine/README.md` for
-the real-time engine and `packaging/README.md` for building installers.
+See [docs/development.md](docs/development.md) for running from source and the tests (`tests/`, `pytest`),
+[engine/README.md](engine/README.md) for the real-time engine and [packaging/README.md](packaging/README.md)
+for building installers.
