@@ -340,15 +340,16 @@ it was read from MusicXML or a scan).
 
 ### Or open a piece from the song library
 
-**File → Song library...** (Ctrl+Alt+L) lists 28 free a cappella pieces that come with
-Acapella Studio. Filter them by voicing (SATB, TTBB, SSA, and five to eight voices), by style
-(chorale, carol, spiritual, madrigal, motet, part-song, folk song) and by level, or type in
+**File → Song library...** (Ctrl+Alt+L) lists 360 free a cappella pieces that come with
+Acapella Studio, most of them four-part hymns. Filter them by voicing (SATB, TTBB, SSA, and five
+or more voices), by style (hymn, chorale, carol, spiritual, madrigal, motet, part-song, folk song) and by level, or type in
 the search box. **Open as a new song** brings the piece in through the usual import
 screen. Each voice gets its own track with its notes and words, and repeats are written
 out as sung. The status bar credits the composer, the editor and the licence.
 
 The music is out of copyright, and the editions come from the
-[Mutopia Project](https://www.mutopiaproject.org) under public-domain or Creative Commons
+[Open Hymnal Project](https://openhymnal.org) and the
+[Mutopia Project](https://www.mutopiaproject.org), under public-domain or Creative Commons
 licences. The pieces, their manifest and the licence texts are in `library\` (see
 `library\README.md`), and `tools\build_library.py` rebuilds them.
 
@@ -400,7 +401,7 @@ because they are the hardest to pull apart. Treat the result as a first draft to
 correct by ear, which is what the SOURCE slider is for.
 
 The engine lives in `ai\` with its own Python environment and models (about
-5 GB, offline). See `ai\README.md`.
+12 GB in all, 5 GB of it models; it works offline). See `ai\README.md`.
 
 ### Audio setup — do this once
 

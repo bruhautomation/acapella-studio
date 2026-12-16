@@ -33,7 +33,7 @@ as a smoke test. Notes:
 - The engine uses JUCE's CoreAudio backend. The first build (v0.2.0) has been launched on GitHub's Mac
   but not yet tried with a real microphone.
 - The app is not signed or notarised (that needs a paid Apple Developer ID), so macOS warns on first
-  open: right-click the app and choose Open.
+  open: choose Done, then System Settings > Privacy & Security > Open Anyway.
 - The in-app updater cannot install on a Mac; it offers the download page instead.
 
 ## What the packaged app leaves out
