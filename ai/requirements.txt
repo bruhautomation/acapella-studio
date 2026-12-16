@@ -2,11 +2,11 @@
 # speech recognition for the Claude panel. Versions are the ones this engine is developed and tested with.
 #
 # Windows / Linux with an NVIDIA GPU: install PyTorch from its CUDA index first, e.g.
-#   .venv\Scripts\pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+#   .venv\Scripts\pip install torch==2.13.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu124
 # macOS (Apple silicon uses the GPU through "mps") and CPU-only machines: the plain lines below are enough.
 # Models are not downloaded by pip: they live in ai/models/ (see README.md).
 
-torch==2.6.0
+torch==2.13.0
 torchaudio==2.6.0
 numpy>=2.0
 scipy>=1.11
