@@ -21,7 +21,7 @@ jobs:
       - name: Build the real-time engine
         run: |
           cmake -S engine/server -B engine/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake --build engine/build --target strata_audio_server --parallel
+          cmake --build engine/build --target strata_audio_server --parallel "$(sysctl -n hw.ncpu)"   # a bare --parallel means unlimited jobs with Make, which swaps the runner to a crawl
           find engine/build/strata_audio_server_artefacts -maxdepth 3 | head -20
       - name: Build the app and disk image
         run: |
