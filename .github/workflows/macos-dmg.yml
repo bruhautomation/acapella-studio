@@ -6,6 +6,14 @@ on:
   push:
     branches: ["mac-*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Also attach the DMG to this existing release (e.g. v0.2.0). Leave empty to only build."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
 
 jobs:
   macos:
@@ -42,3 +50,16 @@ jobs:
         with:
           name: macos
           path: dist/installer/*
+      - name: Attach to the release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          # Keep the release's other checksum lines (the Windows installer) and replace the DMG's.
+          gh release download "$TAG" -p SHA256SUMS.txt -D release-sums || true
+          mkdir -p release-sums && touch release-sums/SHA256SUMS.txt
+          grep -v '\.dmg$' release-sums/SHA256SUMS.txt > SHA256SUMS.txt || true
+          (cd dist/installer && shasum -a 256 *.dmg) >> SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" dist/installer/*.dmg SHA256SUMS.txt --clobber

@@ -19,12 +19,19 @@
 Before building, build the real-time engine (`engine\README.md`): the spec bundles
 `engine\build\strata_audio_server_artefacts\Release\strata_audio_server.exe` into `_internal\engine`.
 
-## macOS (not yet tested)
+## macOS (built on GitHub)
 
-`packaging/build_macos.py` makes `dist/Acapella Studio.app` and `dist/installer/AcapellaStudio-<version>.dmg`.
-It has only been written, never run: the first Mac build will need fixing. Known gaps:
+`packaging/build_macos.py` makes `dist/Acapella Studio.app` and `dist/installer/AcapellaStudio-<version>.dmg`
+(Apple silicon only). There's no Mac to build on locally, so `.github/workflows/macos-dmg.yml` builds it on
+GitHub's Macs: it runs on every push to a `mac-*` branch, and from the Actions tab (**macOS DMG > Run
+workflow**). Give it a release tag, such as `v0.2.0`, and it also attaches the DMG to that release and adds
+its line to the release's `SHA256SUMS.txt`. Each run launches the packaged app headless for 45 seconds
+as a smoke test. Notes:
 
-- The engine is built with JUCE's CoreAudio backend; nothing in it has been tried on a Mac.
+- Build the engine with `--parallel <cores>`: a bare `--parallel` is unlimited `make -j` and swaps the
+  runner for most of an hour (3 minutes when capped).
+- The engine uses JUCE's CoreAudio backend. The first build (v0.2.0) has been launched on GitHub's Mac
+  but not yet tried with a real microphone.
 - The app is not signed or notarised (that needs a paid Apple Developer ID), so macOS warns on first
   open: right-click the app and choose Open.
 - The in-app updater cannot install on a Mac; it offers the download page instead.
