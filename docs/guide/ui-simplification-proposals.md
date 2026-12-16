@@ -37,13 +37,13 @@ that it is instant.
 
 ## 3. The README describes a Co-writer that no longer exists
 
-README's "Writing with Claude: the co-writer" describes Next notes, 🎲 Roll, Safe ↔ Bold,
+The README's "Writing with Claude: the co-writer" section (now "Writing with the co-writer" in docs/guide/manual.md) described Next notes, 🎲 Roll, Safe ↔ Bold,
 Direction, Fast / Best and "Suggest as I write". None of these are in the current panel (it
-has nine idea buttons, A/B/C cards, Goes to, Accept / Reject / More like this). README's
-"Harmonising a line you sang once" describes ⋯ → Add a harmony in the pitch editor, which
-was retired. Anyone reading the README to learn the feature is misled.
+has nine idea buttons, A/B/C cards, Goes to, Accept / Reject / More like this). The README's
+"Harmonising a line you sang once" described ⋯ → Add a harmony in the pitch editor, which
+was retired. Anyone reading it to learn the feature was misled.
 
-**Done** (docs only): both README sections now give a short, accurate summary and link to
+**Done** (docs only): both sections (now in docs/guide/manual.md) give a short, accurate summary and link to
 docs/guide/writing-and-ai-tools.md.
 
 ## 4. "Rewrite my melody in this feel" is on by default
