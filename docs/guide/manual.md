@@ -340,18 +340,19 @@ it was read from MusicXML or a scan).
 
 ### Or open a piece from the song library
 
-**File → Song library...** (Ctrl+Alt+L) lists 360 free a cappella pieces that come with
-Acapella Studio, most of them four-part hymns. Filter them by voicing (SATB, TTBB, SSA, and five
-or more voices), by style (hymn, chorale, carol, spiritual, madrigal, motet, part-song, folk song) and by level, or type in
-the search box. **Open as a new song** brings the piece in through the usual import
-screen. Each voice gets its own track with its notes and words, and repeats are written
-out as sung. The status bar credits the composer, the editor and the licence.
+**File → Song library...** (Ctrl+Alt+L) lists 15 very simple songs, every one in
+four-part harmony: Soprano, Alto, Tenor and Bass. There is Happy Birthday, Twinkle Twinkle,
+Row, Row, Row Your Boat (sung as a four-voice round), Jingle Bells, We Wish You a Merry
+Christmas, and well-known carols and hymns such as Silent Night and Amazing Grace, each
+just the first verse and chorus. **Open as a new song** brings the piece in through the
+usual import screen, with each voice on its own track with its notes and words. Solo one
+voice to learn it, then record yourself on the others.
 
-The music is out of copyright, and the editions come from the
-[Open Hymnal Project](https://openhymnal.org) and the
-[Mutopia Project](https://www.mutopiaproject.org), under public-domain or Creative Commons
-licences. The pieces, their manifest and the licence texts are in `library\` (see
-`library\README.md`), and `tools\build_library.py` rebuilds them.
+The tunes are out of copyright. Happy Birthday, Twinkle Twinkle, Row Your Boat, Jingle Bells
+and We Wish You a Merry Christmas are arranged for Acapella Studio (`tools\simple_songs.py`,
+public domain). The carols and hymns are public-domain settings from the
+[Open Hymnal Project](https://openhymnal.org) and the [Mutopia Project](https://www.mutopiaproject.org).
+The pieces and their manifest are in `library\` (see `library\README.md`).
 
 ### Hear the parts in your own voice (AI Voice menu)
 

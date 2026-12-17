@@ -1,4 +1,5 @@
-"""The built-in song library (library/, File > Song library...): every piece is credited and licensed, and
+"""The built-in song library (library/, File > Song library...): only very simple songs, every one in
+four-part harmony (Soprano, Alto, Tenor, Bass). Every piece is credited and in the public domain, and
 comes in through Acapella Studio's own import path (the tracks the import screen proposes, acapella.midi.grouping)
 as one monophonic track per voice, with its words, the right number of tracks and no silent bars inside the
 music. No network: everything checked is in the library folder."""
@@ -22,43 +23,32 @@ from acapella.midi.importer import load_midi, sounding_groups  # noqa: E402
 PIECES = library.load()
 pytestmark = pytest.mark.skipif(not PIECES, reason="song library not installed")
 
-VOICE_LETTERS = set("SATB")
-#: Every piece is checked in the slow run (`pytest -m slow`, about 2 minutes); the default run checks every
-#: edition from Mutopia and every 15th hymnal hymn (the hymns all come in by one route, tools/openhymnal.py).
-HYMNAL = [p for p in PIECES if p.id.startswith("oh-")]
-SAMPLE = {p.id for p in PIECES if not p.id.startswith("oh-")} | {p.id for p in HYMNAL[::15]}
+#: Ben's brief: very simple songs to start singing harmony with, each in four parts and short.
+SIMPLE = ("Happy Birthday to You", "Twinkle, Twinkle, Little Star", "Row, Row, Row Your Boat (a round)",
+          "Jingle Bells", "We Wish You a Merry Christmas", "Silent Night", "Amazing Grace")
 
 
-def test_the_library_is_varied_credited_and_licensed():
-    assert len(PIECES) >= 300
+def test_the_library_is_simple_four_part_songs_credited_and_public_domain():
+    assert 10 <= len(PIECES) <= 25
     assert len({p.id for p in PIECES}) == len(PIECES) and len({p.title for p in PIECES}) == len(PIECES)
-    assert {"SATB", "TTBB", "SSA"} <= {p.voicing for p in PIECES}
-    assert any(p.parts >= 5 for p in PIECES) and any(p.parts >= 8 for p in PIECES)
-    assert len({p.style for p in PIECES}) >= 5
-    assert {p.difficulty for p in PIECES} == set(library.DIFFICULTIES)
+    titles = [p.title for p in PIECES]
+    for song in SIMPLE:
+        assert song in titles, song
+    assert titles[0] == "Happy Birthday to You"
     for p in PIECES:
+        assert p.voicing == "SATB" and p.parts == 4, p.id
+        assert p.part_names == ["Soprano", "Alto", "Tenor", "Bass"], p.id
+        assert p.difficulty in ("Easy", "Medium") and p.bars <= 32, p.id
         assert p.title and p.composer and p.editor and p.source_url.startswith("https://"), p.id
-        assert set(p.voicing) <= VOICE_LETTERS and len(p.voicing) == p.parts == len(p.part_names), p.id
-        assert (library.LIBRARY_DIR / "LICENSES" / p.licence_file).is_file(), p.id
-        assert p.midi_path.is_file() and p.score_path and p.score_path.is_file(), p.id
-        assert p.licence in ("Public domain", "CC BY 3.0", "CC BY 4.0", "CC BY-SA 3.0", "CC BY-SA 4.0"), p.id
+        assert p.licence == "Public domain" and (library.LIBRARY_DIR / "LICENSES" / p.licence_file).is_file(), p.id
+        assert p.midi_path.is_file(), p.id
+        assert p.score_path is None or p.score_path.is_file(), p.id
+    listed = {p.id for p in PIECES}
+    on_disk = {d.name for d in (library.LIBRARY_DIR / "pieces").iterdir() if d.is_dir()}
+    assert on_disk == listed, "pieces left in library/pieces that the library no longer lists"
 
 
-def test_the_library_has_the_christmas_classics_and_the_great_hymns():
-    titles = {p.title for p in PIECES}
-    for carol in ("Silent Night", "O Come, All Ye Faithful", "Joy to the World", "Hark! The Herald Angels Sing",
-                  "The First Noel", "God Rest Ye Merry Gentlemen", "O Little Town of Bethlehem",
-                  "What Child Is This?", "Angels We Have Heard On High", "It Came Upon A Midnight Clear"):
-        assert carol in titles, carol
-    christmas = [p for p in PIECES if "christmas" in p.haystack()]
-    assert len(christmas) >= 30 and all(p.style in ("Carol", "Chorale") for p in christmas if p.id.startswith("oh-"))
-    assert sum(1 for p in PIECES if p.style == "Hymn") >= 250
-    for hymn in ("Amazing Grace", "A Mighty Fortress Is Our God", "Holy, Holy, Holy"):
-        assert any(t.startswith(hymn) for t in titles), hymn
-
-
-@pytest.mark.parametrize("piece", [p if p.id in SAMPLE else pytest.param(p, marks=pytest.mark.slow)
-                                   for p in PIECES], ids=[p.id for p in PIECES])
+@pytest.mark.parametrize("piece", PIECES, ids=[p.id for p in PIECES])
 def test_each_piece_imports_cleanly_into_one_line_per_voice(piece):
     imported = load_midi(piece.midi_path)
     rows = grouping.propose(imported)      # what the import screen offers before anything is changed
@@ -73,8 +63,7 @@ def test_each_piece_imports_cleanly_into_one_line_per_voice(piece):
     for part in parts:
         assert part.notes, part.name
         assert not sounding_groups(sorted(part.notes, key=lambda n: n.start_beat)), f"{part.name} has chords"
-        # long melismas (a syllable over many notes) are common in madrigals and motets: a fifth is the floor
-        assert sum(1 for n in part.notes if n.lyric) >= 0.2 * len(part.notes), f"{part.name} lost its words"
+        assert sum(1 for n in part.notes if n.lyric) >= 0.5 * len(part.notes), f"{part.name} lost its words"
         notes += part.notes
     # no stretch of a whole bar (4 beats or more) where nobody sings, from the first note to the last
     spans = sorted((n.start_beat, n.end_beat) for n in notes)
@@ -82,6 +71,37 @@ def test_each_piece_imports_cleanly_into_one_line_per_voice(piece):
     for start, end in spans:
         assert start - reach < 4.0 - 1e-6, f"{start - reach:g} silent beats at beat {reach:g}"
         reach = max(reach, end)
+
+
+def test_the_arranged_songs_are_singable_harmony():
+    """The songs arranged here (tools/simple_songs.py): each lower voice in its range, below the voice above
+    it, singing the tune's words with it; the round's voices come in one after another."""
+    import mido
+
+    ranges = {"Soprano": (60, 79), "Alto": (55, 72), "Tenor": (48, 67), "Bass": (40, 62)}
+    for p in (p for p in PIECES if p.editor == "Acapella Studio"):
+        lines = {}
+        for track in mido.MidiFile(str(p.midi_path)).tracks[1:]:
+            name, tick, on = track[0].name, 0, {}
+            for msg in track:
+                tick += msg.time
+                if msg.type == "note_on" and msg.velocity:
+                    on[tick] = msg.note
+            lines[name] = on
+        for name, (lo, hi) in ranges.items():
+            notes = lines[name].values()
+            assert lo <= min(notes) and max(notes) <= hi, (p.id, name, min(notes), max(notes))
+        starts = [min(lines[n]) for n in ("Soprano", "Alto", "Tenor", "Bass")]
+        if p.style == "Round":
+            assert starts == sorted(starts) and len(set(starts)) == 4, p.id
+            continue
+        assert len(set(starts)) == 1, p.id
+        for tick in lines["Soprano"]:
+            sound = []
+            for name in ("Soprano", "Alto", "Tenor", "Bass"):
+                before = [t for t in lines[name] if t <= tick]
+                sound.append(lines[name][max(before)])
+            assert sound == sorted(sound, reverse=True), (p.id, tick, sound)
 
 
 def test_the_library_window_filters_and_searches():
@@ -92,16 +112,16 @@ def test_the_library_window_filters_and_searches():
     QApplication.instance() or QApplication([])
     dlg = SongLibraryDialog(pieces=PIECES)
     assert len(dlg.visible_titles()) == len(PIECES)
-    dlg.set_filter("voicing", "TTBB")
-    ttbb = dlg.visible_titles()
-    assert ttbb and all(p.voicing == "TTBB" for p in PIECES if p.title in ttbb)
-    dlg.set_filter("voicing", "")
+    dlg.set_filter("style", "Carol")
+    carols = dlg.visible_titles()
+    assert carols and all(p.style == "Carol" for p in PIECES if p.title in carols)
+    dlg.set_filter("style", "")
     dlg.set_filter("difficulty", "Easy")
     easy = dlg.visible_titles()
     assert easy and len(easy) < len(PIECES)
     dlg.set_filter("difficulty", "")
     first = PIECES[0]
-    dlg.search.setText(first.composer.split()[-1].lower())
+    dlg.search.setText("birthday")
     assert first.title in dlg.visible_titles()
     dlg.search.setText("no such piece anywhere")
     assert dlg.visible_titles() == [] and not dlg.open_button.isEnabled()
@@ -149,6 +169,8 @@ def test_typing_in_the_library_search_stays_quick_and_never_fails():
         if dlg.search.text().strip():
             assert dlg.count.text() == f"{len(shown)} of {len(PIECES)} pieces"
     assert time.perf_counter() - start < 10, "typing in the search is slow again"
+    dlg.search.clear()
+    assert "4-part" in dlg.windowTitle() and "4-part" in (dlg.table.model().index(0, 2).data() or "")
     dlg.close()
 
 
@@ -184,18 +206,15 @@ def test_a_header_click_sorts_and_a_second_click_reverses_with_the_arrow_shown()
 
     click(0)                                            # titles A to Z, accents and quotes not in the way
     titles = dlg.visible_titles()
+    assert titles == sorted(titles, key=lambda t: t.lstrip("'\"").casefold())
     assert titles[0][0].upper() == "A" and titles[-1].lstrip("'\"")[0].upper() in "WXYZ"
-    click(2)
-    voices = [sum(c in "SATB" for c in p.voicing) for p in dlg._shown]
-    assert voices == sorted(voices)
 
     # sorting, filtering and search together; the count follows
-    dlg.set_filter("style", "Hymn")
-    dlg.search.setText("lord")
+    dlg.set_filter("style", "Carol")
+    dlg.search.setText("christmas")
     shown = dlg._shown
-    assert shown and all(p.style == "Hymn" and "lord" in p.haystack() for p in shown)
-    counts = [sum(c in "SATB" for c in p.voicing) for p in shown]
-    assert counts == sorted(counts)
+    assert shown and all(p.style == "Carol" and "christmas" in p.haystack() for p in shown)
+    assert [p.title for p in shown] == sorted(p.title for p in shown)
     assert dlg.count.text() == f"{len(shown)} of {len(PIECES)} pieces" and dlg.clear_button.isEnabled()
     dlg.clear_filters()
     assert len(dlg.visible_titles()) == len(PIECES) and dlg.count.text() == f"{len(PIECES)} pieces"
@@ -232,7 +251,7 @@ def test_opening_a_piece_makes_a_new_song_through_the_import_screen(monkeypatch)
         monkeypatch.setattr(w, "_confirm_discard", lambda: True)
         # the import screen comes up as for any import: accept what it proposes
         monkeypatch.setattr(MidiImportDialog, "exec", lambda self: MidiImportDialog.DialogCode.Accepted)
-        piece = next(p for p in PIECES if p.voicing == "SATB")
+        piece = next(p for p in PIECES if p.score)
         assert w._open_from_library(piece.title)
         assert w.studio.project.name == piece.title
         assert [p.name for p in w.studio.project.score.parts] == piece.part_names

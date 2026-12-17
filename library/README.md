@@ -1,35 +1,20 @@
 # Song library
 
-The pieces behind **File > Song library...**: a cappella music that is out of copyright, in free
-editions from the [Mutopia Project](https://www.mutopiaproject.org) and hymns from the
-[Open Hymnal Project](https://openhymnal.org).
+The pieces behind **File > Song library...**: a short list of very simple songs, every one in
+four-part harmony (Soprano, Alto, Tenor, Bass), so anyone can open one and start singing harmony.
+Just the first verse (and chorus or refrain where there is one).
 
-- `manifest.json` lists each piece: title, composer, arranger, the edition's editor, voicing, style,
-  difficulty, the source page, the edition's licence, and how its parts were made and checked.
-  Christmas, Advent and Epiphany pieces say so in their notes, so a search for the season finds them;
-  Christmas hymns have the style "Carol".
-- `pieces/<id>/parts.mid` is what the app imports: one track per voice, with the words on the notes,
-  and repeats written out as sung.
-  `score.pdf` is the edition's engraved score, and the `.ly` (Mutopia) or `.abc` (Open Hymnal) file is
-  its source.
-- `LICENSES/` holds the licence texts. Each edition is either in the public domain, or under Creative
-  Commons Attribution (CC BY 3.0 / 4.0) or Attribution-ShareAlike (CC BY-SA 3.0 / 4.0).
-  The `parts.mid` made from an edition is shared under the same licence as that edition.
-  Attribution for CC editions: the editor named in the manifest, the Mutopia Project, and the source
-  page.
-- The Open Hymnal hymns (ids starting `oh-`) are only those the hymnal marks as public domain in all
-  their parts (tune, setting, words and translation), under United States copyright law. Elsewhere,
-  check a hymn's status before relying on it.
+- Songs arranged for Acapella Studio by `tools/simple_songs.py`: Happy Birthday, Twinkle Twinkle,
+  Row, Row, Row Your Boat (a four-voice round), Jingle Bells and We Wish You a Merry Christmas.
+  The tunes are in the public domain, and so are these arrangements. The script holds each song as its
+  tune, words and chords, and works out the alto, tenor and bass from the chords: they sing the words with
+  the tune, move as little as they can, and stay in their ranges.
+- Classic carols and hymns in plain four-part settings that are in the public domain: from the
+  [Open Hymnal Project](https://openhymnal.org) (ids starting `oh-`; public domain in all their parts
+  under United States copyright law) and from the [Mutopia Project](https://www.mutopiaproject.org)
+  (Good King Wenceslas). Their folders also hold the engraved `score.pdf` and the edition's source.
 
-`tools/build_library.py` rebuilds this folder. It downloads each edition and makes the parts:
-
-- Mutopia, from the LilyPond source, with a MIDI track per voice and the syllables kept;
-- Mutopia editions with repeats, with the app's sheet-music reader, so that each verse lands on its pass;
-- Open Hymnal hymns, from their ABC source (`tools/openhymnal.py`): four voices, verse 1's words on the
-  soprano line, which the other voices sing where they move with it. The score has every verse.
-
-It then imports the result the way the app does, and drops any piece that does not come in cleanly:
-one melody line per voice, the expected parts, words on the notes, and no silent bars.
-As a check, it also compares the notes with the edition's own MIDI file (for hymns: each voice's notes
-in order, since the hymnal's MIDI plays an introduction and every verse, and its voices must agree bar
-by bar). `tests/test_library.py` repeats the import checks offline (every piece with `pytest -m slow`).
+`manifest.json` lists each piece: title, composer, arranger, editor, voicing, style, level, the source
+and the licence. `pieces/<id>/parts.mid` is what the app imports: one track per voice, with the words on
+the notes. Run `tools/simple_songs.py` after changing a song; `tests/test_library.py` checks every piece
+imports cleanly as four voices.

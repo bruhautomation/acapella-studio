@@ -1,9 +1,9 @@
 """File > Song library: browse the built-in a cappella pieces (search, voicing, style, difficulty) and open
-one as a new song. Opening goes through the ordinary import screen, so the tracks can be checked as with any
+one as a new song. Every built-in piece is a simple song in four-part harmony (SATB). Opening goes through the ordinary import screen, so the tracks can be checked as with any
 import (see MainWindow._open_from_library).
 
 The table is a model behind a sort/filter proxy. It used to be a QTableWidget refilled on every keystroke:
-with 360 pieces under the app's style sheet that took over 9 seconds a letter (each cell re-measured the
+with the 360 pieces the library had then, under the app's style sheet that took over 9 seconds a letter (each cell re-measured the
 resize-to-contents columns), so typing a word froze the window until Windows offered to close it."""
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from . import theme
 from .icons import icon
 
 ANY = "Any"
-COLUMNS = ("Title", "Composer", "Voices", "Style", "Level")
+COLUMNS = ("Title", "Composer", "Harmony", "Style", "Level")
 
 _VOICE_NAMES = {"S": "Soprano", "A": "Alto", "T": "Tenor", "B": "Bass"}
 
@@ -66,9 +66,9 @@ def voice_count(voicing: str) -> int:
 
 
 def voicing_label(voicing: str) -> str:
-    """What a beginner reads: "4 voices (SATB)"."""
+    """What a beginner reads: "4-part harmony (SATB)"."""
     n = voice_count(voicing)
-    return f"{n} voices ({voicing})" if n else voicing
+    return f"{n}-part harmony ({voicing})" if n else voicing
 
 
 #: The level's colour in the table: a glance tells easy from hard.
@@ -81,6 +81,12 @@ SORT_ROLE = Qt.ItemDataRole.UserRole
 def _text(value) -> str:
     """A manifest field as text: a missing or null field must never reach the table as None."""
     return "" if value is None else str(value)
+
+
+def _edition(piece: library.Piece) -> str:
+    if piece.editor == "Acapella Studio":
+        return "Arranged for Acapella Studio"
+    return f"Edition by {piece.editor or 'unknown'}"
 
 
 def _sort_words(value: str) -> str:
@@ -121,7 +127,8 @@ class PieceModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.DisplayRole:
             if col == 2:
                 # "SATB" means nothing to a newcomer: say how many, spell it out on hover.
-                return f"{voice_count(value) or ''} · {value}".strip(" ·")
+                n = voice_count(value)
+                return f"{n}-part ({value})" if n else value
             return value
         if role == Qt.ItemDataRole.ToolTipRole:
             return voicing_words(value) if col == 2 else piece.credit()
@@ -176,7 +183,7 @@ class PieceFilter(QSortFilterProxyModel):
 class SongLibraryDialog(QDialog):
     def __init__(self, parent: QWidget | None = None, pieces: list[library.Piece] | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Song library")
+        self.setWindowTitle("Song library: simple 4-part songs")
         self.resize(900, 600)
         # The built-in pieces, then the songs of any MIDI folder the user has added (see midi_collection).
         self.pieces = (library.load() + midi_collection.pieces()) if pieces is None else pieces
@@ -186,11 +193,12 @@ class SongLibraryDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 16, 16, 12)
         root.setSpacing(10)
-        title = QLabel("Song library")
+        title = QLabel("Simple songs in 4-part harmony")
         title.setProperty("role", "title")
         root.addWidget(title)
-        intro = QLabel("Free pieces to sing, one track per voice.")
-        intro.setToolTip("Public-domain music in openly licensed editions. Opening one makes a new song, "
+        intro = QLabel("Simple songs in 4-part harmony: Soprano (the tune), Alto, Tenor and Bass, each on its "
+                       "own track with the words. Open one, sing the tune, then add the harmony parts one by one.")
+        intro.setToolTip("Public-domain songs, just the first verse and chorus. Opening one makes a new song, "
                          "each voice on its own track with its notes and words.")
         intro.setWordWrap(True)
         intro.setProperty("role", "caption")
@@ -199,7 +207,7 @@ class SongLibraryDialog(QDialog):
         bar = QHBoxLayout()
         bar.setSpacing(8)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search title, composer, style, language...")
+        self.search.setPlaceholderText("Search title, style...")
         self.search.textChanged.connect(self._refresh)
         glass = QLabel()
         glass.setPixmap(icon("search", theme.TEXT_DIM).pixmap(QSize(16, 16)))
@@ -404,8 +412,8 @@ class SongLibraryDialog(QDialog):
         lang = f" &middot; {piece.language}" if piece.language else ""
         self.details.setText(
             f"<b>{piece.title}</b> <span style='color:{theme.TEXT_DIM}'>&mdash; {who}</span><br>"
-            f"{piece.parts} voices ({parts}) &middot; {piece.bars} bars{lang}. {piece.notes}<br>"
-            f"<span style='color:{theme.TEXT_FAINT}'>Edition by {piece.editor or 'unknown'}, {piece.licence}. "
+            f"<b>{piece.parts}-part harmony</b>: {parts} &middot; {piece.bars} bars{lang}. {piece.notes}<br>"
+            f"<span style='color:{theme.TEXT_FAINT}'>{_edition(piece)}, {piece.licence}. "
             f"<a style='color:{theme.ACCENT}' href='{piece.source_url}'>Source</a></span>")
 
     def add_folder(self, folder: str = "") -> int:

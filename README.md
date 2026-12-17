@@ -21,8 +21,8 @@ on Macs with Apple silicon. [Download it](#download) or read the [manual](docs/g
 ## What it does
 
 - **Starts from a score or a recording.** Import a MIDI score, sheet music (PDF or
-  MusicXML) or an a cappella recording, or open one of the free pieces in the song
-  library. Each part becomes a track that knows its written notes.
+  MusicXML) or an a cappella recording, or open one of the simple four-part songs
+  in the song library. Each part becomes a track that knows its written notes.
 - **Records one section at a time.** Count-in, every take kept, comping from the
   best bits, loop and punch recording, and a Sections page that shows what is done.
 - **Tunes to the written note.** The Pitch editor shows each sung note beside the

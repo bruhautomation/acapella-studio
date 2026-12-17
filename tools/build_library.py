@@ -1,5 +1,9 @@
 """Build library/ (File > Song library) from free editions: the Mutopia Project and the Open Hymnal Project.
 
+No longer how the shipped library is made: since December 2026 it holds only simple four-part songs, written by
+tools/simple_songs.py (which keeps ten carols and hymns this script once fetched). Running this brings back the
+old catalogue of some 360 pieces; use it only to fetch an edition, then list it in simple_songs.KEEP.
+
     .venv\\Scripts\\python.exe tools\\build_library.py [--cache DIR] [--only ID ...]
 
 For each piece in CATALOGUE: download the edition (LilyPond source, engraved PDF, MIDI) from
