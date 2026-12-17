@@ -3,6 +3,8 @@
 
 *Be the whole choir.*
 
+**📖 Full documentation: [bruhautomation.com/acapella-studio](https://www.bruhautomation.com/acapella-studio/)**
+
 A free DAW built for one job: turning a MIDI score of an a cappella arrangement into a
 finished recording, one section and one part at a time.
 
@@ -81,8 +83,8 @@ you to download). Each release also has
 
 ## Guides
 
-- [Quick Start](https://bruhautomation.com/acapella-studio/quickstart/) and
-  [User Guide](https://bruhautomation.com/acapella-studio/guide/) (step by step, online).
+- [Quick Start](https://www.bruhautomation.com/acapella-studio/quickstart/) and
+  [User Guide](https://www.bruhautomation.com/acapella-studio/guide/) (step by step, online).
 - [Manual](docs/guide/manual.md): every part of the app, from importing to export.
 - [The writing and AI tools](docs/guide/writing-and-ai-tools.md): the Co-writer,
   Arrange my melody, AI voices, Beat Box and Practice, with recipes.
