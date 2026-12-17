@@ -29,7 +29,7 @@ SIMPLE = ("Happy Birthday to You", "Twinkle, Twinkle, Little Star", "Row, Row, R
 
 
 def test_the_library_is_simple_four_part_songs_credited_and_public_domain():
-    assert 10 <= len(PIECES) <= 25
+    assert 10 <= len(PIECES) <= 30
     assert len({p.id for p in PIECES}) == len(PIECES) and len({p.title for p in PIECES}) == len(PIECES)
     titles = [p.title for p in PIECES]
     for song in SIMPLE:

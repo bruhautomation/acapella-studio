@@ -5,14 +5,16 @@
 
 Two kinds of piece:
 
-* SONGS below: well-known public-domain tunes (Happy Birthday, Twinkle Twinkle, Jingle Bells...) arranged
-  here. Each is written as its melody (the soprano), its words and its chords; the alto, tenor and bass are
+* SONGS below: well-known public-domain tunes (Happy Birthday, Twinkle Twinkle, Jingle Bells, Deck the
+  Halls...) arranged here. Each is written as its melody (the soprano; as note names or as ABC), its words
+  and its chords; the alto, tenor and bass are
   worked out from the chords by a small voice-leading search (``voice``): every voice sings the same words at
   the same time as the tune, moves as little as it can, stays in its range, and avoids parallel fifths and
   octaves. "Row, Row, Row Your Boat" is a round instead: the four voices sing the same tune, two bars apart.
 * KEEP: the classic carols and hymns already in the library, in plain four-part settings from the Open
   Hymnal Project and the Mutopia Project (public domain), verse 1 and refrain only. They stay as they are:
-  their manifest entries are carried over from the current manifest.json.
+  their manifest entries are carried over from the current manifest.json (a piece of the old library is
+  brought back with `git show 6e5c397:library/pieces/<id>/...` and its entry from that commit's manifest).
 
 Everything else in library/pieces/ is not listed, and should be deleted (the script says which).
 The arrangements made here are released into the public domain, like the tunes.
@@ -49,6 +51,8 @@ KEEP = {
     "oh-hark-the-herald-angels-sing-mendelssohn": "Medium",
     "oh-god-rest-ye-merry-gentlemen-god-rest-ye-merry-gentlemen": "Medium",
     "oh-what-child-is-this-greensleeves": "Medium",
+    "oh-it-came-upon-a-midnight-clear-carol": "Medium",
+    "oh-angels-we-have-heard-on-high-gloria": "Medium",
 }
 
 
@@ -70,6 +74,42 @@ class Song:
     round_every: float = 0.0      # a round: each voice comes in this many beats after the one above
     round_times: int = 2          # ...and sings the tune this many times
     round_octave: tuple[int, ...] = (0, 0, -12, -12)
+    abc: str = ""                 # or the tune as ABC (L:1/8), chords in quotes; fills melody and chords
+    key: str = "C"                # the ABC tune's key signature
+
+
+#: Sharps and flats of the key signatures the ABC tunes use.
+KEYS = {"C": {}, "G": {"F": 1}, "Em": {"F": 1}, "D": {"F": 1, "C": 1}, "A": {"F": 1, "C": 1, "G": 1},
+        "F": {"B": -1}, "Dm": {"B": -1}, "Bb": {"B": -1, "E": -1}}
+
+
+def from_abc(song: Song) -> None:
+    """Read ``song.abc`` (one voice, L:1/8; no ties or tuplets) into ``melody`` and ``chords``."""
+    tokens = re.findall(r"\"([^\"]+)\"|([_^=]?)([A-Ga-gz])([,']*)(\d*)(/?\d*)", song.abc)
+    melody, changes, beat = [], [], 0.0
+    for chord_name, acc, letter, octave, num, den in tokens:
+        if chord_name:
+            changes.append((beat, chord_name))
+            continue
+        length = 0.5 * (int(num) if num else 1)
+        if den:
+            length /= int(den[1:]) if den[1:] else 2
+        if letter != "z":
+            up = letter.upper()
+            octv = 5 if letter.islower() else 4
+            octv += octave.count("'") - octave.count(",")
+            shift = {"^": 1, "_": -1, "=": 0}[acc] if acc else KEYS[song.key].get(up, 0)
+            name = up + {1: "#", -1: "b", 0: ""}[shift] + str(octv)
+            melody.append(f"{name}:{length:g}")
+        else:
+            melody.append(f"r:{length:g}")
+        beat += length
+    if not changes or changes[0][0] > 0:
+        changes.insert(0, (0.0, changes[0][1] if changes else "C"))
+    bounds = [b for b, _ in changes] + [beat]
+    song.melody = " ".join(melody)
+    song.chords = " ".join(f"{name}:{bounds[i + 1] - b:g}" for i, (b, name) in enumerate(changes)
+                           if bounds[i + 1] > b)
 
 
 NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -127,6 +167,8 @@ class Segment:
 
 
 def melody_notes(song: Song) -> list[Note]:
+    if song.abc and not song.melody:
+        from_abc(song)
     sylls = syllables(song.words)
     notes, beat, i = [], 0.0, 0
     for token in song.melody.split():
@@ -373,6 +415,83 @@ SONGS = [
          "G:1  G:3  C:3  Am:3  D:3  Em:3  C:2 G:1  C:1 D:2  G:3  G:3  D:3  Em:3  D:3  G:3  G:2 D:1  C:1 D:2 "
          "G:3",
          notes="Verse and chorus (\"Good tidings\")."),
+
+    # --- More Christmas songs: tunes from public-domain lead sheets (OpenEWLD and the Nottingham Music
+    # Database, via github.com/adamborecki/duets; Jolly Old Saint Nicholas from "The Everyday Song Book",
+    # 1927, transcribed by John Chambers), first verse (and chorus) only.
+    Song("deck-the-halls", "Deck the Halls", "Traditional (Welsh tune, Nos Galan)", (4, 4), 112, 0, "",
+         "Deck the halls with boughs of hol-ly, Fa la la la la, la la la la. 'Tis the sea-son to be jol-ly, "
+         "Fa la la la la, la la la la. Don we now our gay ap-par-el, Fa la la, la la la, la la la. "
+         "Troll the an-cient Yule-tide car-ol, Fa la la la la, la la la la.",
+         abc='"F"c3 B A2 G2 | "F"F2 G2 A2 F2 | "Bb"G A B G "F"A3 "C"G | "F"F2 "C7"E2 "F"F4 | '
+             '"F"c3 B A2 G2 | "F"F2 G2 A2 F2 | "Bb"G A B G "F"A3 "C"G | "F"F2 "C7"E2 "F"F4 | '
+             '"C7"G3 A B2 G2 | "F"A3 B "C7"c2 G2 | "F"A B c2 "Bb"d e f2 | "C"e2 "G7"d2 "C"c4 | '
+             '"F"c3 B A2 G2 | "F"F2 G2 A2 F2 | "Bb"G A B G "F"A3 "C"G | "F"F2 "C7"E2 "F"F4 |',
+         key="F", transpose=-2, notes="Verse 1, fa-la-las and all."),
+    Song("o-christmas-tree", "O Christmas Tree", "Traditional (German, O Tannenbaum)", (3, 4), 96, 1, "",
+         "O Christ-mas tree, O Christ-mas tree, How love-ly are your branch-es! O Christ-mas tree, "
+         "O Christ-mas tree, How love-ly are your branch-es! Not on-ly green when sum-mer's here, "
+         "But al-so when it's cold and drear. O Christ-mas tree, O Christ-mas tree, How love-ly are your "
+         "branch-es!",
+         abc='"F"C2 | "F"F F F2 "C7"G2 | "F"A A A3 A | "Gm"G A "C7"B2 E2 | "C7"G2 "F"F2 C2 | '
+             'F F F2 "C7"G2 | "F"A A A3 A | "Gm"G A "C7"B2 E2 | "C7"G2 "F"F3 c | c A "Bb"d3 c | '
+             '"Gm"c B B3 B | "C7"B G c3 B | "F"B A A2 C2 | F F F2 "C7"G2 | "F"A A A3 A | '
+             '"Gm"G A "C7"B2 E2 | "C7"G2 "F"F4 |',
+         key="F", transpose=2, notes="Verse 1."),
+    Song("up-on-the-housetop", "Up on the Housetop", "Benjamin Hanby", (4, 4), 120, 0, "",
+         "Up on the house-top rein-deer pause, Out jumps good old San-ta Claus; Down through the chim-ney "
+         "with lots of toys, All for the lit-tle ones' Christ-mas joys. Ho, ho, ho! Who would-n't go? "
+         "Ho, ho, ho! Who would-n't go? Up on the house-top, click, click, click, Down through the chim-ney "
+         "with good Saint Nick.",
+         abc='"C"G2 G A G E3 | C2 E2 G4 | "F"A2 A2 "C"G2 E2 | "G7"D2 G2 G4 | "C"G2 G A G E C2 | C2 E2 G4 | '
+             '"F"A2 A A "C"G2 E E | "G7"D2 G2 "C"C4 | "F"F2 F2 A4 | "C"G2 G G E4 | "G7"D2 D2 F4 | '
+             '"C"E2 G G C4 | G2 G A G2 "C7"E2 | "F"F2 G2 A4 | "C"G2 G A G G E2 | "G7"D2 G2 "C"C4 |',
+         transpose=5, notes="Verse 1 and chorus."),
+    Song("jolly-old-saint-nicholas", "Jolly Old Saint Nicholas", "Traditional (American)", (2, 4), 100, 0, "",
+         "Jol-ly old Saint Nich-o-las, Lean your ear this way! Don't you tell a sin-gle soul What I'm going "
+         "to say: Christ-mas Eve is com-ing soon; Now, you dear old man, Whis-per what you'll bring to me; "
+         "Tell me if you can.",
+         abc='"A"c c c c | "E7"B B B2 | "F#m"A A A A | "C#m"c4 | "D"F F F F | "A"E E A2 | "E7"B A B c | '
+             '"E"B4 | "A"c c c c | "E7"B B B2 | "F#m"A A A A | "C#m"c4 | "D"F F F F | "A"E E A2 | '
+             '"E7"B A B c | "A"A4 |',
+         key="A", notes="Verse 1."),
+    Song("we-three-kings", "We Three Kings", "John Henry Hopkins Jr.", (6, 8), 108, 0, "",
+         "We three kings of O-ri-ent are, Bear-ing gifts we trav-erse a-far, Field and foun-tain, moor and "
+         "moun-tain, _ Fol-low-ing yon-der star. O _ star of won-der, star of night, Star with roy-al "
+         "beau-ty bright, West-ward lead-ing, still pro-ceed-ing, Guide us to thy per-fect light.",
+         abc='"Em"B2 A G2 E | "B7"F G F "Em"E3 | "Em"B2 A G2 E | "B7"F G F "Em"E3 | "Em"G2 G "D"A2 A | '
+             '"G"B2 B d c B | "C"A B A "B7"G2 F | "Em"E3 "D7"F2 A | "G"G2 G G2 D | "C"G2 E "G"G3 | '
+             '"G"G2 G G2 D | "C"G2 E "G"G3 | "Em"G2 G "D"A2 B | "C"c2 B "D"A2 B | "G"G2 G G2 D | '
+             '"Em"G2 E "G"G3 |',
+         key="Em", notes="Verse 1 and chorus (\"O star of wonder\")."),
+    Song("go-tell-it-on-the-mountain", "Go Tell It on the Mountain", "African-American spiritual",
+         (4, 4), 100, 0, "",
+         "Go, tell it on the moun-tain, O-ver the hills and ev-'ry-where _ _; Go, tell it on the moun-tain "
+         "That Je-sus Christ _ is born. While shep-herds kept their watch-ing O'er si-lent flocks by night, "
+         "Be-hold through-out the heav-ens There shone a ho-ly light. Go, tell it on the moun-tain, O-ver "
+         "the hills and ev-'ry-where _ _; Go, tell it on the moun-tain That Je-sus Christ _ is born.",
+         abc='"C"e4 "F"e d c A | "C"G4 c4 | "G"d d2 d "F"c2 "G"d2 | "C"e d e d c4 | "C"e4 "F"e d c A | '
+             '"C"G4 "Am"c2 c2 | "Dm"d2 d2 e c "G7"d2 | "C"c6 c2 | '
+             '"C"e2 g2 g3 a | g2 e4 c2 | "G7"d2 d2 c2 d2 | "C"e6 c2 | e2 g2 g2 a2 | g2 e4 c2 | '
+             '"D7"d2 d2 c2 A2 | "G"G6 z2 | '
+             '"C"e4 "F"e d c A | "C"G4 c4 | "G"d d2 d "F"c2 "G"d2 | "C"e d e d c4 | "C"e4 "F"e d c A | '
+             '"C"G4 "Am"c2 c2 | "Dm"d2 d2 e c "G7"d2 | "C"c8 |',
+         transpose=-5, style="Spiritual", notes="Chorus, verse 1, chorus."),
+    Song("the-holly-and-the-ivy", "The Holly and the Ivy", "Traditional (English)", (3, 4), 100, 1, "",
+         "The hol-ly and the i-vy, When they are both full grown, Of all the trees that are in the wood, "
+         "The hol-ly bears the crown _ _. The ris-ing of the sun And the run-ning of the deer, _ The "
+         "play-ing of the mer-ry or-gan, Sweet sing-ing in the choir _.",
+         abc='"F"F2 | "F"F F F2 "Bb/F"d2 | "F"c2 A3 F | F F F2 "Bb/F"d2 | "F"c4 "C"c B | "F"A G F2 "Bb"B B | '
+             'D D "F"C2 F G | "F/C"A B A2 "C7"G2 | "F"F4 z F | "F"F F F2 "Bb/F"d2 | "F"c2 A2 F F | '
+             'F F F2 "Bb/F"d2 | "F"c4 "C7"c B | "F"A G "Dm"F2 A2 | "Bb"D D "F"C2 F G | "F/C"A B c2 "C7"B2 | '
+             '"F"F6 |',
+         key="F", transpose=2, notes="Verse 1 and refrain."),
+    Song("i-saw-three-ships", "I Saw Three Ships", "Traditional (English)", (6, 8), 150, 0.5, "",
+         "I saw three ships come sail-ing in, On Christ-mas Day, on Christ-mas Day; I saw three ships come "
+         "sail-ing in On Christ-mas Day in the morn-ing.",
+         abc='"F"C | "F"F2 F "C"G2 A | "F"c2 A "C"G2 B | "F"A2 F F2 A | "C"G2 E C2 C | "F"F2 F "C"G2 A | '
+             '"F"c2 A "C"G2 B | "F"A2 F F G A | "C"G3 "F"F3 |',
+         key="F", transpose=2, notes="Verse 1."),
 ]
 
 
