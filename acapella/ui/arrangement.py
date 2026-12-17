@@ -4046,6 +4046,8 @@ class ArrangementView(QWidget):
     editNotes = Signal(str)
     changed = Signal()
     addPartRequested = Signal()
+    #: The horizontal zoom changed: pixels per beat (the Pitch editor follows it).
+    zoomChanged = Signal(float)
     #: The new-song card's buttons: "sheet", "recording", "midi".
     startRequested = Signal(str)
 
@@ -4226,6 +4228,7 @@ class ArrangementView(QWidget):
         bar.setValue(max(0, int(anchor * new - keep)))
         self.ruler.offset = bar.value()
         self.ruler.update()
+        self.zoomChanged.emit(new)
 
     def zoom_to_fit(self, start_beat: float = 0.0, end_beat: float | None = None) -> None:
         end_beat = end_beat if end_beat is not None else self.studio.project.end_beat()
@@ -4236,6 +4239,7 @@ class ArrangementView(QWidget):
         self.lanes.recompute_size()
         self.lanes.invalidate_peaks()
         self.scroll.horizontalScrollBar().setValue(int(start_beat * self.lanes.px_per_beat))
+        self.zoomChanged.emit(self.lanes.px_per_beat)
 
     # -- selection ---------------------------------------------------------
     def _select_track(self, track_id: str) -> None:

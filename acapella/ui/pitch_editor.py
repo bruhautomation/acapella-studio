@@ -97,7 +97,9 @@ FINE_STEP = 0.01
 VIEW_MARGIN_SEMITONES = 18.0
 VIEW_MARGIN_SECONDS = 1.0
 MIN_SPAN_SECONDS = 0.05
-MIN_SPAN_SEMITONES = 2.0
+MIN_SPAN_SEMITONES = 12.0       # never less than an octave of keys on screen
+#: Room above the highest note and below the lowest when a take is framed.
+FRAME_PAD_SEMITONES = 2.0
 
 #: The right-hand panel's width: the sliders' names, a usable slider and their readouts.
 SIDE_PANEL_WIDTH = 320
@@ -860,6 +862,28 @@ class PitchEditor(QWidget):
                                             "Shape the selected notes: vibrato, drift, pitch centre, vowel "
                                             "and level"))
 
+        # -- transpose: higher moves at the top, lower at the bottom ------------------
+        transpose = QWidget()
+        t_grid = QGridLayout(transpose)
+        t_grid.setContentsMargins(0, 0, 0, 0)
+        t_grid.setSpacing(4)
+        self.transpose_buttons: dict[int, QPushButton] = {}
+        for row, (step, text, tip) in enumerate((
+            (12, "▲▲  Up an octave", "Move the selected notes (or every note) up an octave  (Shift+Up)"),
+            (1, "▲  Up a semitone", "Move the selected notes (or every note) up a semitone  (Up)"),
+            (-1, "▼  Down a semitone", "Move the selected notes (or every note) down a semitone  (Down)"),
+            (-12, "▼▼  Down an octave", "Move the selected notes (or every note) down an octave  (Shift+Down)"),
+        )):
+            b = QPushButton(text)
+            b.setToolTip(tip)
+            b.setStyleSheet("text-align:left;padding-left:10px;")
+            b.clicked.connect(lambda _c=False, st=step: self.transpose_selection_or_all(st))
+            t_grid.addWidget(b, row, 0)
+            self.transpose_buttons[step] = b
+        column.addWidget(self._side_section("transpose", "TRANSPOSE", transpose,
+                                            "Move the selected notes (or every note when none is "
+                                            "selected) up or down. Higher is at the top."))
+
         # -- quantize ------------------------------------------------------------------
         quantize = QWidget()
         q_row = QHBoxLayout(quantize)
@@ -1066,6 +1090,12 @@ class PitchEditor(QWidget):
         self._pending_view = None
         box = self.plot.plotItem.vb
         half = box.height() / max(1.0, row_height) / 2.0 if box.height() > 10 else 12.0
+        half = max(half, MIN_SPAN_SEMITONES / 2.0)
+        notes = self._note_range()
+        if notes is not None and (centre + half < notes[0] or centre - half > notes[1]):
+            # The Notes tab was looking somewhere this take never sings: frame its own notes.
+            self._frame_pitch()
+            return
         self._following_view = True
         try:
             self.plot.setYRange(centre - half, centre + half, padding=0.0)
@@ -1076,6 +1106,8 @@ class PitchEditor(QWidget):
         super().showEvent(event)
         if self.analysis is not None:
             QTimer.singleShot(0, self._apply_pending_view)
+            if self._timeline_pending:
+                QTimer.singleShot(0, lambda: self.follow_timeline_zoom(self._timeline_px_per_beat))
 
     # ------------------------------------------------------------------
     # Loading
@@ -1985,6 +2017,37 @@ class PitchEditor(QWidget):
             maxYRange=(y1 - y0) + 2 * VIEW_MARGIN_SEMITONES,
         )
 
+    def _note_range(self, finite=None) -> tuple[float, float] | None:
+        """The lowest and highest pitch actually sung (as edited): the take's notes, not the raw
+        curve, whose breaths and octave slips reach far past them. Falls back to the curve's 5th
+        to 95th percentile when the take has no notes."""
+        analysis = self.analysis
+        clip = self.clip
+        pitches = []
+        if analysis is not None and clip is not None:
+            for note in getattr(analysis, "notes", []) or []:
+                midi = float(getattr(note, "midi", float("nan")))
+                if not np.isfinite(midi):
+                    continue
+                edit = clip.note_edits.get(co.note_key_for(analysis, note))
+                pitches.append(midi + (edit.pitch if edit else 0.0))
+        if pitches:
+            return float(min(pitches)), float(max(pitches))
+        if finite is not None and len(finite):
+            return float(np.percentile(finite, 5)), float(np.percentile(finite, 95))
+        return None
+
+    def _frame_pitch(self, finite=None) -> None:
+        """Frame the y axis on the notes sung: all of them, padded, and never less than an octave."""
+        span = self._note_range(finite)
+        if span is None:
+            return
+        lo, hi = span[0] - FRAME_PAD_SEMITONES, span[1] + FRAME_PAD_SEMITONES
+        if hi - lo < MIN_SPAN_SEMITONES:
+            centre = (lo + hi) / 2.0
+            lo, hi = centre - MIN_SPAN_SEMITONES / 2.0, centre + MIN_SPAN_SEMITONES / 2.0
+        self.plot.setYRange(lo, hi, padding=0.0)
+
     def _frame_view(self, times=None, finite=None) -> None:
         if finite is None:
             if self.correction is None:
@@ -1994,9 +2057,45 @@ class PitchEditor(QWidget):
             finite = corrected[np.isfinite(corrected)]
         if finite is None or not len(finite):
             return
-        x0, x1, y0, y1 = self._view_bounds(times, finite)
+        x0, x1, _y0, _y1 = self._view_bounds(times, finite)
         self.plot.setXRange(x0, x1, padding=0.02)
-        self.plot.setYRange(y0 - 3.0, y1 + 3.0, padding=0.0)
+        self._frame_pitch(finite)
+        if self._timeline_px_per_beat:
+            self.follow_timeline_zoom(self._timeline_px_per_beat)
+
+    # -- the timeline's zoom ---------------------------------------------------------
+    #: The arrangement's horizontal zoom (pixels per beat), once it has been zoomed; 0 = never.
+    _timeline_px_per_beat = 0.0
+    _timeline_pending = False
+
+    def follow_timeline_zoom(self, px_per_beat: float) -> None:
+        """Zoom in time to the timeline's scale, so a second is as wide here as up there.
+
+        Keeps the middle of what is on screen (or the playhead, when it is in the take and on
+        screen) where it is; the pitch range is left alone."""
+        self._timeline_px_per_beat = float(px_per_beat or 0.0)
+        if not self._timeline_px_per_beat or self.analysis is None or self.view_mode == "beats":
+            return
+        box = self.plot.plotItem.vb
+        width = float(box.width())
+        if not self.isVisible() or width < 20:
+            self._timeline_pending = True            # applied when the tab is next shown, at its real width
+            return
+        self._timeline_pending = False
+        clip = self.clip
+        tm = self.studio.project.score.tempo_map
+        beat = float(clip.start_beat) if clip is not None else 0.0
+        seconds_per_beat = max(1e-6, tm.beat_to_time(beat + 1.0) - tm.beat_to_time(beat))
+        span = width / (self._timeline_px_per_beat / seconds_per_beat)
+        (x0, x1), _y = box.viewRange()
+        centre = (x0 + x1) / 2.0
+        head = float(self._playhead.value()) if hasattr(self._playhead, "value") else None
+        if head is not None and x0 <= head <= x1:
+            # Zoom about the playhead, holding it at the same place on screen.
+            frac = (head - x0) / max(1e-9, x1 - x0)
+            self.plot.setXRange(head - frac * span, head + (1.0 - frac) * span, padding=0.0)
+        else:
+            self.plot.setXRange(centre - span / 2.0, centre + span / 2.0, padding=0.0)
 
     def fit(self) -> None:
         if self.view_mode == "beats":
@@ -2600,6 +2699,12 @@ class PitchEditor(QWidget):
         self._move_notes(self._owner(), keys, semitones=semitones)
         self._last_audition = 0.0
         self._audition_note(self._owner(), self.selected_key, 0)
+
+    def transpose_selection_or_all(self, semitones: float) -> None:
+        """The side panel's Transpose buttons: the selected notes, or every note when none is."""
+        if not self.selection():
+            self.select_all()
+        self.transpose(semitones)
 
     def nudge_time(self, seconds: float) -> None:
         keys = self.selection()
