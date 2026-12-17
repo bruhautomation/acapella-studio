@@ -283,7 +283,8 @@ class CowriterPanel(QFrame):
         self.play_button.clicked.connect(self.toggle_play)
         self.solo = QPushButton("Solo")
         self.solo.setCheckable(True)
-        self.solo.setToolTip("Hear the idea on its own, without the song")
+        self.solo.setToolTip("Hear the idea on its own, without the song. Off (the usual): every part "
+                             "plays together, the new idea with everything already there")
         self.solo.toggled.connect(lambda _on: self._replay())
         self.loop = QPushButton("Loop")
         self.loop.setCheckable(True)
@@ -554,7 +555,7 @@ class CowriterPanel(QFrame):
 
     # ------------------------------------------------------------------ hearing
     def _key_for(self, s: CA.Suggestion) -> tuple:
-        return (id(s), self.solo.isChecked())
+        return (id(s), self.solo.isChecked(), self.destination_key())
 
     def _audio_for(self, s: CA.Suggestion):
         key = self._key_for(s)
@@ -562,11 +563,87 @@ class CowriterPanel(QFrame):
             studio = self.studio
             sr = int(getattr(studio.renderer, "sample_rate", 44100) or 44100)
             tm = studio.project.score.tempo_map
-            mix = getattr(studio.engine, "_mix", None)
-            frame = int(round(tm.beat_to_time(s.start) * sr))
-            self._audio_cache[key] = (CA.preview_audio(s, tm, sr, s.start, s.end, song_mix=mix,
-                                                       song_start_frame=frame, solo=self.solo.isChecked()), sr)
+            song = None if self.solo.isChecked() else self._song_audio(s, sr)
+            self._audio_cache[key] = (CA.preview_audio(s, tm, sr, s.start, s.end, song_mix=song,
+                                                       song_start_frame=0, solo=self.solo.isChecked()), sr)
         return self._audio_cache[key]
+
+    def _song_audio(self, s: CA.Suggestion, sr: int):
+        """Everything else in the song for the idea's bars, mono: what is recorded plus every written
+        part, so Play hears all the parts together and not only the new ones.
+
+        The recordings come from the Python engine's rendered mix, or (the real-time engine keeps no
+        mix here) a render from the engine. Written parts with nothing recorded over them are added
+        through the guide synth -- the server's render leaves the guide out, so before this a song of
+        written parts previewed as the new idea alone."""
+        import numpy as np
+
+        studio = self.studio
+        project = studio.project
+        tm = project.score.tempo_map
+        t0 = tm.beat_to_time(s.start)
+        frame = int(round(t0 * sr))
+        length = max(1, int((tm.beat_to_time(s.end) - t0) * sr))
+        replacing = {lane.target_track_id for lane in s.lanes if lane.target_track_id} \
+            if self.destination_key() == "replace" else set()
+        cache_key = ("song", s.start, s.end, tuple(sorted(replacing)))
+        if cache_key in self._audio_cache:
+            return self._audio_cache[cache_key]
+
+        engine = studio.engine
+        out = np.zeros(length, dtype=np.float32)
+        have_mix = False
+        guide_in_mix = False
+        raw = None if getattr(engine, "realtime", False) else getattr(engine, "_mix", None)
+        if raw is not None and len(raw) > 1:
+            piece = np.asarray(raw[frame:frame + length], dtype=np.float32)
+            if piece.ndim == 2:
+                piece = piece.mean(axis=1)
+            out[:len(piece)] += piece
+            have_mix = True
+            guide_in_mix = bool(getattr(project.settings, "guide_tones_enabled", False))
+        elif hasattr(engine, "render_frames"):
+            try:
+                piece = np.asarray(engine.render_frames(frame, length, sr), dtype=np.float32)
+                if piece.ndim == 2:
+                    piece = piece.mean(axis=1)
+                out[:len(piece)] += piece[:length]
+                have_mix = True
+            except Exception:  # noqa: BLE001 - no engine render: the written parts still play
+                have_mix = False
+
+        renderer = studio.renderer
+        written = np.zeros(length, dtype=np.float32)
+        try:
+            from ..dsp.analysis import midi_to_hz
+            from ..dsp.render import Renderer as _R
+
+            for track in project.tracks:
+                if track.id in replacing or not project.audible(track):
+                    continue
+                part = project.part_for_track(track)
+                if part is None or not part.notes:
+                    continue
+                if guide_in_mix and getattr(track, "guide_enabled", False):
+                    continue                                   # the mix already sounds this part
+                spans = renderer.recorded_spans(track.id) if have_mix else []
+                for note in part.notes:
+                    if note.end_beat <= s.start or note.start_beat >= s.end:
+                        continue
+                    if spans and _R._mostly_covered(note.start_beat, note.end_beat, spans):
+                        continue                               # the recording is in the mix
+                    i = int((tm.beat_to_time(max(note.start_beat, s.start)) - t0) * sr)
+                    j = min(length, int((tm.beat_to_time(min(note.end_beat, s.end)) - t0) * sr))
+                    if j - i >= 8:
+                        written[i:j] += _R._guide_note(float(midi_to_hz(int(note.pitch))), j - i, sr, 0, j - i)
+        except Exception:  # noqa: BLE001 - preview is best effort
+            pass
+        peak = float(np.max(np.abs(written))) if written.size else 0.0
+        if peak > 0:
+            out += written * (0.45 / peak)
+        song = out if (have_mix or peak > 0) else None
+        self._audio_cache[cache_key] = song
+        return song
 
     def _prepare_audio(self) -> None:
         """Build every card's audio now, so Play starts at once."""
@@ -641,6 +718,7 @@ class CowriterPanel(QFrame):
 
     def _destination_changed(self, _i: int) -> None:
         self._show_destination()
+        self._replay()                               # Replace drops the old part from what Play hears
         if hasattr(self.editor.canvas, "set_ghost_lanes"):
             self._show_ghost(self.current())         # the arrangement draws ideas where they will go
 

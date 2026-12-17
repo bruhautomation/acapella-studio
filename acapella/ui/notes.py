@@ -1293,8 +1293,8 @@ class NoteEditor(QWidget):
         from .icons import icon as _icon
 
         # Transpose: one button, its four moves in a menu (four buttons in a row read as clutter).
-        self.transpose_button = QPushButton("Transpose")
-        self.transpose_button.setIcon(_icon("arrow-up", theme.TEXT_DIM))
+        self.transpose_button = QPushButton("Transpose ▲▼")
+        self.transpose_button.setStyleSheet(f"QPushButton{{color:{theme.TEXT};font-weight:600;}}")
         self.transpose_button.setToolTip("Move the selected notes (or all of them) up or down a semitone or "
                                          "an octave")
         transpose_menu = QMenu(self.transpose_button)
@@ -1303,17 +1303,22 @@ class NoteEditor(QWidget):
         bar.addWidget(self.transpose_button)
         self.transpose_actions = {}
 
-        for text, tip, slot in (
-            ("−12", "Move the selected notes (or all of them) down an octave",
-             lambda: self._transpose(-12)),
-            ("−1", "Move the selected notes (or all of them) down a semitone",
-             lambda: self._transpose(-1)),
-            ("+1", "Move the selected notes (or all of them) up a semitone",
-             lambda: self._transpose(1)),
-            ("+12", "Move the selected notes (or all of them) up an octave",
+        # Higher at the top of the list, lower at the bottom, like the keyboard beside the notes.
+        for text, label, tip, slot in (
+            ("+12", "▲▲  Up an octave  (+12)", "Move the selected notes (or all of them) up an octave",
              lambda: self._transpose(12)),
+            ("+1", "▲  Up a semitone  (+1)", "Move the selected notes (or all of them) up a semitone",
+             lambda: self._transpose(1)),
+            (None, None, None, None),
+            ("−1", "▼  Down a semitone  (−1)", "Move the selected notes (or all of them) down a semitone",
+             lambda: self._transpose(-1)),
+            ("−12", "▼▼  Down an octave  (−12)", "Move the selected notes (or all of them) down an octave",
+             lambda: self._transpose(-12)),
         ):
-            action = transpose_menu.addAction(f"{text}   {tip.split(' (')[0].replace('Move the selected notes', 'Move')}")
+            if text is None:
+                transpose_menu.addSeparator()
+                continue
+            action = transpose_menu.addAction(label)
             action.setToolTip(tip)
             action.triggered.connect(lambda _c=False, f=slot: f())
             self.transpose_actions[text] = action

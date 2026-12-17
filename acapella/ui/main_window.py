@@ -1389,6 +1389,8 @@ class MainWindow(QMainWindow):
         self.inspector.changed.connect(
             lambda: self.pitch_editor.clip_settings.set_clip(self.pitch_editor.clip_settings.clip_id))
         self.pitch_editor.seekRequested.connect(self._seek_from_editor)
+        # Zooming the timeline zooms the Pitch editor's time axis to the same scale.
+        self.arrangement.zoomChanged.connect(self.pitch_editor.follow_timeline_zoom)
         self.pitch_editor.playRequested.connect(lambda beat: self.studio.playback.play(beat))
         self.pitch_editor.openBeatBox.connect(self._open_beatbox)
 
@@ -2518,6 +2520,7 @@ class MainWindow(QMainWindow):
         toast = getattr(self, "take_toast", None)
         if toast is None:
             toast = self.take_toast = TakeToast(self.centralWidget() or self)
+            toast.keepRequested.connect(self._keep_toast_take)
             toast.discardRequested.connect(lambda: self._discard_take(self._toast_info))
             toast.againRequested.connect(lambda: self._discard_take(self._toast_info, again=True))
             toast.settingsRequested.connect(self._audio_settings)
@@ -2540,6 +2543,13 @@ class MainWindow(QMainWindow):
                 names.append(f"{track.name} {take.name}")
         names = [f"{n}: {passes[n]} passes" if passes.get(n, 0) > 1 else n for n in names]
         toast.show_take(f"{', '.join(names) or 'Take'} kept", silent=self._takes_silent(info))
+
+    def _keep_toast_take(self) -> None:
+        """Keep on the take card: the take already is kept; just say so and close the card."""
+        info = getattr(self, "_toast_info", None)
+        if info is not None and self.studio.last_take is info:
+            self.studio.last_take = None
+        self.statusBar().showMessage("Take kept", 2500)
 
     #: A take whose loudest moment is below this was not sung into a working mic. Singing, even
     #: quietly, peaks far above it; a muted or unplugged input measured -64 to -75 dBFS here.
