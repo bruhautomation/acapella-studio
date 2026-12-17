@@ -199,8 +199,8 @@ A clip with beat-tightening work (`has_beat_work`) keeps the old whole-clip path
 ### Guided audio setup (`acapella/ui/audio_setup.py`, logic in `acapella/audio/setup.py`)
 
 The setup runs on first launch, when `audio_configured` is false and audio isn't
-disabled. It can be reopened from Audio settings → **Set up audio...**. The README's
-"Audio setup" section describes it for users.
+disabled. It can be reopened from Audio settings → **Set up audio...**. The manual's
+["Audio setup"](../docs/guide/manual.md#audio-setup--do-this-once) section describes it for users.
 
 | Page | What it does | Verified |
 |---|---|---|
