@@ -1,16 +1,17 @@
-"""The built-in song library: free (public-domain or openly licensed) a cappella scores to open and try --
-editions from the Mutopia Project and some 325 hymns and carols from the Open Hymnal Project.
+"""The built-in song library: a short list of very simple songs, each in four-part harmony (Soprano, Alto,
+Tenor, Bass), to open and start singing harmony with -- public-domain tunes arranged for the app, and classic
+carols and hymns in public-domain settings from the Open Hymnal Project and the Mutopia Project.
 
 Everything lives in ``library/`` beside the app:
 
 * ``manifest.json`` -- one entry per piece: title, composer, arranger/editor, voicing, style, difficulty,
   the source page, the edition's licence, and the files;
-* ``pieces/<id>/`` -- ``parts.mid`` (the parts as the app imports them, with their lyrics and the repeats
-  written out as sung), the engraved ``score.pdf`` they were read from and the edition's source;
+* ``pieces/<id>/`` -- ``parts.mid`` (the parts as the app imports them, with their lyrics), and for the
+  carols and hymns the engraved ``score.pdf`` and the edition's source;
 * ``LICENSES/`` -- the licence texts the editions are published under.
 
-``tools/build_library.py`` makes the folder from the downloaded editions and checks every piece imports
-cleanly; tests/test_library.py holds it to that without the network.
+``tools/simple_songs.py`` writes the arranged songs and the manifest; tests/test_library.py checks every piece
+imports cleanly as four voices.
 """
 from __future__ import annotations
 

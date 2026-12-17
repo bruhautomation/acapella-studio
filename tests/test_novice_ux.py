@@ -84,7 +84,7 @@ def test_voicings_are_spelled_out():
 
     assert voicing_words("SATB") == "Soprano, Alto, Tenor, Bass"
     assert voicing_words("SSA") == "Soprano 1, Soprano 2, Alto"
-    assert voicing_label("TTBB") == "4 voices (TTBB)"
+    assert voicing_label("TTBB") == "4-part harmony (TTBB)"
 
 
 def test_export_names_things_plainly_and_flags_a_silent_file(window):

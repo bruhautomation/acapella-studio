@@ -138,8 +138,8 @@ ACTION_TIPS = {
     "New song from sheet &music...": "One step from a PDF or MusicXML score to a new song: every track on "
                                      "its own track with its notes and lyrics, saved, and (if you have an "
                                      "AI voice) sung in your voice",
-    "Song &library...": "Open a free a cappella piece to try Acapella Studio with: chorales, carols, madrigals, "
-                        "folk songs and more, from 3 to 8 voices, each voice on its own track with its words",
+    "Song &library...": "Open a very simple song in four-part harmony (Soprano, Alto, Tenor, Bass): Happy "
+                        "Birthday, Jingle Bells, Silent Night and more, each voice on its own track with its words",
     "Import &sheet music (PDF or MusicXML)...": "Turn sheet music into parts: a PDF of printed music is "
                                                 "read note by note, a MusicXML file (MuseScore, Finale, "
                                                 "Sibelius, Dorico) converts exactly",

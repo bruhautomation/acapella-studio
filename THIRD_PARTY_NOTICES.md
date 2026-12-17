@@ -36,7 +36,7 @@ installed package's `*.dist-info` folder).
 | Content | Licence |
 |---|---|
 | Icons in `acapella/ui/icons/` ([Lucide](https://lucide.dev)) | ISC, see `acapella/ui/icons/LICENSE-lucide.txt` |
-| Song library in `library/` | Public domain and Creative Commons, per piece: see `library/manifest.json` and `library/LICENSES/` |
+| Song library in `library/` | Public domain: see `library/manifest.json` and `library/LICENSES/` |
 
 ## Optional AI engine (`ai/`)
 
