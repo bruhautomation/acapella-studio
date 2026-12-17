@@ -55,6 +55,34 @@ KEEP = {
     "oh-angels-we-have-heard-on-high-gloria": "Medium",
 }
 
+#: The metronome for the kept pieces, in quarter notes a minute (the app's beat), where the edition's own
+#: tempo is too slow or too fast to sing along to. Written into their parts.mid.
+KEEP_TEMPO = {
+    "oh-silent-night-stille-nacht": 72,             # 3/4
+    "oh-amazing-grace-new-britain": 84,             # 3/4
+    "oh-o-come-all-ye-faithful-adeste-fideles-portugese-hymn": 104,
+    "oh-joy-to-the-world-antioch": 100,             # 2/4
+    "oh-god-rest-ye-merry-gentlemen-god-rest-ye-merry-gentlemen": 132,
+    "oh-what-child-is-this-greensleeves": 96,       # 6/8: a dotted quarter at 64
+    "oh-it-came-upon-a-midnight-clear-carol": 84,   # 6/8: a dotted quarter at 56
+}
+
+
+def set_tempo(path: Path, bpm: int) -> bool:
+    """Make ``path`` play at one tempo, ``bpm`` quarter notes a minute. True if it changed."""
+    midi = mido.MidiFile(str(path))
+    want = mido.bpm2tempo(bpm)
+    changed = False
+    for track in midi.tracks:
+        for i, msg in enumerate(track):
+            if msg.type == "set_tempo" and msg.tempo != want:
+                track[i] = msg.copy(tempo=want)
+                changed = True
+    if changed:
+        midi.save(str(path))
+    return changed
+
+
 
 @dataclass
 class Song:
@@ -354,7 +382,7 @@ def check(song: Song, parts: dict[str, list[Note]]) -> list[str]:
 
 
 SONGS = [
-    Song("happy-birthday", "Happy Birthday to You", "Mildred J. Hill and Patty Hill (tune)", (3, 4), 100, 1,
+    Song("happy-birthday", "Happy Birthday to You", "Mildred J. Hill and Patty Hill (tune)", (3, 4), 120, 1,
          "G4:0.75 G4:0.25 "
          "A4:1 G4:1 C5:1  B4:2 G4:0.75 G4:0.25  A4:1 G4:1 D5:1  C5:2 G4:0.75 G4:0.25 "
          "G5:1 E5:1 C5:1  B4:1 A4:1 F5:0.75 F5:0.25  E5:1 C5:1 D5:1  C5:3",
@@ -374,7 +402,7 @@ SONGS = [
          "C:4  F:2 C:2  F:2 C:2  G7:2 C:2",
          transpose=5, style="Nursery song",
          notes="Every voice moves with the tune, so everyone sings the words together."),
-    Song("row-row-row-your-boat", "Row, Row, Row Your Boat (a round)", "Traditional", (6, 8), 132, 0,
+    Song("row-row-row-your-boat", "Row, Row, Row Your Boat (a round)", "Traditional", (6, 8), 100, 0,
          "C4:1.5 C4:1.5  C4:1 D4:0.5 E4:1.5  E4:1 D4:0.5 E4:1 F4:0.5  G4:3 "
          "C5:0.5 C5:0.5 C5:0.5 G4:0.5 G4:0.5 G4:0.5  E4:0.5 E4:0.5 E4:0.5 C4:0.5 C4:0.5 C4:0.5 "
          "G4:1 F4:0.5 E4:1 D4:0.5  C4:3",
@@ -486,7 +514,7 @@ SONGS = [
              'F F F2 "Bb/F"d2 | "F"c4 "C7"c B | "F"A G "Dm"F2 A2 | "Bb"D D "F"C2 F G | "F/C"A B c2 "C7"B2 | '
              '"F"F6 |',
          key="F", transpose=2, notes="Verse 1 and refrain."),
-    Song("i-saw-three-ships", "I Saw Three Ships", "Traditional (English)", (6, 8), 150, 0.5, "",
+    Song("i-saw-three-ships", "I Saw Three Ships", "Traditional (English)", (6, 8), 132, 0.5, "",
          "I saw three ships come sail-ing in, On Christ-mas Day, on Christ-mas Day; I saw three ships come "
          "sail-ing in On Christ-mas Day in the morn-ing.",
          abc='"F"C | "F"F2 F "C"G2 A | "F"c2 A "C"G2 B | "F"A2 F F2 A | "C"G2 E C2 C | "F"F2 F "C"G2 A | '
@@ -530,6 +558,8 @@ def build() -> int:
         print(f"{song.id}: {end:g} beats")
     for pid, level in KEEP.items():
         entry = dict(kept[pid])
+        if pid in KEEP_TEMPO and set_tempo(LIBRARY / entry["midi"], KEEP_TEMPO[pid]):
+            print(f"{pid}: tempo {KEEP_TEMPO[pid]}")
         entry["difficulty"] = level
         entry["notes"] = entry["notes"].replace(" Verse 1 of the hymn; the score has every verse.",
                                                 " Verse 1; the score has every verse.")
