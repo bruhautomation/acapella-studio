@@ -104,6 +104,37 @@ def test_the_arranged_songs_are_singable_harmony():
             assert sound == sorted(sound, reverse=True), (p.id, tick, sound)
 
 
+def test_every_piece_has_one_meter_a_singable_tempo_and_whole_bars():
+    """Ben's check: each song's time signature and metronome are right. One time signature from the start
+    (3/4, 4/4, 2/4 or 6/8), one tempo a beginner can sing to, a pickup that fills out bar 1, and the music
+    ending on a bar line (a hymn's last bar may be short by its pickup)."""
+    import mido
+
+    for p in PIECES:
+        midi = mido.MidiFile(str(p.midi_path))
+        sigs, tempos, end = [], [], 0
+        for track in midi.tracks:
+            tick = 0
+            for msg in track:
+                tick += msg.time
+                if msg.type == "time_signature":
+                    sigs.append((tick, msg.numerator, msg.denominator))
+                elif msg.type == "set_tempo":
+                    tempos.append(mido.tempo2bpm(msg.tempo))
+                elif msg.type == "note_off" or (msg.type == "note_on" and not msg.velocity):
+                    end = max(end, tick)
+        assert len(sigs) == 1 and sigs[0][0] == 0, (p.id, sigs)
+        _, num, den = sigs[0]
+        assert (num, den) in {(3, 4), (4, 4), (2, 4), (6, 8)}, (p.id, num, den)
+        assert len(tempos) == 1 and 70 <= tempos[0] <= 135, (p.id, tempos)
+        bar = num * 4 / den
+        assert p.bar_one_beat in (0.0, bar), (p.id, p.bar_one_beat)
+        beats = end / midi.ticks_per_beat
+        short = beats % bar
+        assert short < 1e-6 or bar - short < 1e-6 or (p.bar_one_beat and short >= bar / 3 - 1e-6), \
+            (p.id, beats, bar)
+
+
 def test_the_library_window_filters_and_searches():
     from PySide6.QtWidgets import QApplication
 
