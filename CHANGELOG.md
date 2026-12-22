@@ -3,6 +3,33 @@
 What changed in each version of Acapella Studio, newest first. The app shows a version's section in
 **Help > What's new**, once after an update, and the release notes on GitHub carry the same text.
 
+## 0.3.0 (2026-12-21)
+
+**A simpler song library.** File > Song library now holds 25 very simple songs, every one in four-part
+harmony (Soprano, Alto, Tenor, Bass), instead of 360 longer pieces. There is Happy Birthday, Twinkle
+Twinkle, Row, Row, Row Your Boat (sung as a four-voice round), Amazing Grace, and Christmas songs such as
+Jingle Bells, Deck the Halls and Silent Night, each just the first verse and chorus. Songs you already
+opened from the old library are yours and stay as they are.
+
+**A take card you can't miss.** After each take, a card in the lower middle of the window offers Keep,
+Discard and Go again. It stays for 15 seconds, and waits while the mouse is over it. The take is kept
+unless you choose otherwise, and Ctrl+Backspace still discards it later.
+
+**Transposing.**
+- The Pitch editor has a Transpose section: up or down a semitone or an octave, for the selected notes or
+  for every note.
+- The Notes roll's Transpose menu lists the moves from highest to lowest.
+
+**The Pitch editor's view.**
+- It opens on the notes you sang, and always shows at least an octave.
+- Zooming the timeline zooms the Pitch editor to the same scale.
+
+**The Co-writer plays every part.** Play now sounds an idea together with everything else in the song,
+written parts included. Solo plays the idea on its own.
+
+**Safer voice files.** Imported AI voices are loaded as data only, so a voice file cannot run code. This
+is in the AI engine, which is a separate download.
+
 ## 0.2.0 (2026-12-14)
 
 The first public release: free and open source under the GNU GPL v3.

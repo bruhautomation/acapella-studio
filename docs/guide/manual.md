@@ -342,7 +342,7 @@ it was read from MusicXML or a scan).
 
 **File → Song library...** (Ctrl+Alt+L) lists 25 very simple songs, every one in
 four-part harmony: Soprano, Alto, Tenor and Bass. There is Happy Birthday, Twinkle Twinkle,
-Row, Row, Row Your Boat (sung as a four-voice round), and 22 Christmas songs: Jingle Bells,
+Row, Row, Row Your Boat (sung as a four-voice round), Amazing Grace, and 21 Christmas songs: Jingle Bells,
 Deck the Halls, O Christmas Tree, Up on the Housetop, Jolly Old Saint Nicholas, We Three Kings,
 Silent Night and more, each just the first verse and chorus. **Open as a new song** brings the
 piece in through the usual import screen, with each voice on its own track with its notes and
