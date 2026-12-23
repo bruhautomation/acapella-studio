@@ -1499,6 +1499,9 @@ class MainWindow(QMainWindow):
         elif event in ("automation", "instrument"):
             # "instrument": a sound check finished (the header's "No sound loaded").
             self._refresh_light()
+        elif event == "transport" and self.studio.recording and getattr(self, "take_toast", None) is not None:
+            # Recording again answers the last take's card: its Discard can do nothing now.
+            self.take_toast.hide()
         elif event == "take-finished":
             # After the stop has finished unwinding, never inside it.
             QTimer.singleShot(0, self._ask_keep_take)

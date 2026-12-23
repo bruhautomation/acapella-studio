@@ -139,6 +139,8 @@ class Connection:
         self.sock: socket.socket | None = None
         self._send_lock = threading.Lock()
         self._pending: dict[int, tuple[threading.Event, list]] = {}
+        #: Requests waiting for their answer: id -> (command, when it was sent).
+        self._in_flight: dict[int, tuple[str, float]] = {}
         self._pending_lock = threading.Lock()
         self._next_id = 0
         self._reader: threading.Thread | None = None
@@ -277,6 +279,19 @@ class Connection:
                               reason, how, "\n".join(self.recent_output) or "(none)")
         return f"{reason}; the engine {how}" if code not in (None, 0) else reason
 
+    #: Commands that load a plug-in, which can take the server seconds; it answers nothing meanwhile.
+    SLOW_COMMANDS = frozenset({"instrument_render", "plugin_window"})
+    #: Any other request unanswered for this long means the server is busy.
+    BUSY_AFTER = 0.15
+
+    @property
+    def busy(self) -> bool:
+        """Is the server in the middle of something slow (so a call now would have to wait)?"""
+        now = time.monotonic()
+        with self._pending_lock:
+            return any(cmd in self.SLOW_COMMANDS or now - sent > self.BUSY_AFTER
+                       for cmd, sent in self._in_flight.values())
+
     def call(self, cmd: str, timeout: float = CALL_TIMEOUT, **kw: Any) -> dict:
         # One read of the socket: close() on another thread sets it to None.
         sock = self.sock
@@ -287,6 +302,15 @@ class Connection:
             rid = self._next_id
             event, box = threading.Event(), []
             self._pending[rid] = (event, box)
+            self._in_flight[rid] = (cmd, time.monotonic())
+        try:
+            return self._exchange(sock, rid, event, box, cmd, timeout, kw)
+        finally:
+            with self._pending_lock:
+                self._in_flight.pop(rid, None)
+
+    def _exchange(self, sock, rid: int, event: threading.Event, box: list, cmd: str,
+                  timeout: float, kw: dict) -> dict:
         payload = (json.dumps({"req": rid, "cmd": cmd, **kw}, default=_jsonable) + "\n").encode()
         t0 = time.perf_counter()
         try:
@@ -410,6 +434,8 @@ class SceneSync:
         self.guide_key = ""
         self._lock = threading.RLock()
         self.warnings: list[str] = []
+        #: The plug-ins the server has loaded, as :meth:`plugins_wanted` names them.
+        self.plugins_loaded: set[tuple[str, str, str]] = set()
         #: True while exporting: Renderer.render(for_export=True) has no guide, so
         #: the recordings are not crossfaded against it either.
         self.export_mode = False
@@ -425,6 +451,20 @@ class SceneSync:
             self.master_gain = None
             self.master_chain = ""
             self.guide_key = ""
+            self.plugins_loaded = set()
+
+    def plugins_wanted(self) -> set[tuple[str, str, str]]:
+        """Every plug-in the song plays through: (its track or bus, its slot, its file)."""
+        project = self.project
+        # A frozen track plays its file: nothing of its own is loaded.
+        tracks = [t for t in project.tracks if not getattr(t, "frozen_file", "")]
+        wanted = set()
+        for oid, chain in [("master", project.master.fx), *((o.id, o.fx) for o in (*project.buses, *tracks))]:
+            wanted |= {(oid, s.id, s.plugin_path) for s in chain.slots if s.plugin_path}
+        for track in tracks:
+            if self.plays_live(track) and track.instrument.plugin_path:
+                wanted.add((track.id, track.instrument.id, track.instrument.plugin_path))
+        return wanted
 
     def _send(self, report: SyncReport, cmd: str, **kw) -> dict:
         report.commands += 1
@@ -655,7 +695,10 @@ class SceneSync:
         track between live and rendered when it changes kind. Cheap: run on every edit."""
         report = report or SyncReport()
         with self._lock:                       # the GUI (each edit) and the render thread both call it
-            return self._sync_live(report)
+            wanted = self.plugins_wanted()
+            self._sync_live(report)
+            self.plugins_loaded = wanted       # sync_mix sent the effects, this the instruments
+            return report
 
     def _sync_live(self, report: SyncReport) -> SyncReport:
         try:
@@ -1319,11 +1362,38 @@ class EngineClient(AudioEngine):
         if audio.ndim == 1:
             audio = audio[:, None]
         channels = int(min(2, audio.shape[1]))
-        data = base64.b64encode(np.ascontiguousarray(audio[:, :channels]).tobytes()).decode()
+        audio = np.ascontiguousarray(audio[:, :channels])
         try:
+            if len(audio) > self.PREVIEW_INLINE_FRAMES and self._preview_file(conn, audio, channels):
+                return
+            data = base64.b64encode(audio.tobytes()).decode()
             conn.call("preview", data=data, channels=channels, rate=int(self.sample_rate))
         except EngineError:
             pass
+
+    #: A longer preview (a whole imported track, a take) goes through a file: as text in the message
+    #: a few minutes of audio held the window up for ten seconds.
+    PREVIEW_INLINE_FRAMES = 5 * 48000
+
+    def _preview_file(self, conn: Connection, audio: np.ndarray, channels: int) -> bool:
+        """Play ``audio`` from a temporary raw file. False if the server is too old to read one."""
+        import tempfile
+
+        path = ""
+        try:
+            fd, path = tempfile.mkstemp(prefix="strata_preview_", suffix=".f32")
+            with os.fdopen(fd, "wb") as f:
+                f.write(audio.tobytes())
+            reply = conn.call("preview", file=path, channels=channels, rate=int(self.sample_rate))
+            return int(reply.get("frames", 0) or 0) > 0
+        except OSError:                        # no room for the file: send it in the message
+            return False
+        finally:
+            if path:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
 
     def scrub(self, seconds: float | None, on: bool = True) -> bool:
         """Sound what is under the playhead while the ruler is dragged (the server
@@ -2084,6 +2154,8 @@ class RealtimeBridge:
         self.sync: SceneSync | None = None
         self.last_report: SyncReport | None = None
         self._lock = threading.RLock()
+        #: The keyboard's target is still to be sent (see update_midi); Studio.service retries it.
+        self.midi_waiting = False
         engine.on_reconnect = self._on_reconnect
 
     @property
@@ -2104,6 +2176,20 @@ class RealtimeBridge:
         with self._lock:
             self.sync = None
             self._midi_target = None
+
+    def sync_edit(self) -> None:
+        """An edit, on the GUI thread: :meth:`sync_mix`, unless the server would keep the window
+        waiting -- it is loading a plug-in, or this edit makes it load one. Then the render worker,
+        which every edit queues, sends it as soon as the server is free."""
+        if self.active and not self._would_wait():
+            self.sync_mix()
+
+    def _would_wait(self) -> bool:
+        """Would the server answer late: it is busy, or has a plug-in of the song still to load?"""
+        conn, scene = self.engine.conn, self.sync
+        if conn is None:
+            return False
+        return conn.busy or (scene is not None and bool(scene.plugins_wanted() - scene.plugins_loaded))
 
     def sync_mix(self) -> None:
         if not self.active:
@@ -2169,7 +2255,12 @@ class RealtimeBridge:
             want = (track.id, inst.kind, inst.preset, inst.plugin_path, inst.plugin_state, device,
                     repr(inst.sampler) if inst.kind == "sampler" else "")
         if want == getattr(self, "_midi_target", None):
+            self.midi_waiting = False
             return
+        on_gui = threading.get_ident() == getattr(self.studio, "_gui_thread", None)
+        self.midi_waiting = on_gui and self._would_wait()
+        if self.midi_waiting:
+            return                                # not while the window would have to wait for it
         self._midi_target = want
         try:
             self._scene()                         # the part's track must exist first

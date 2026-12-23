@@ -437,7 +437,7 @@ def test_every_control_in_a_tab_is_reachable_at_1280x720(window, qt_app):
     notes = window.note_editor.tools
     labels = {w.text().replace("&", "") for i in range(notes.row.count())
               if (w := notes.row.itemAt(i).widget()) is not None and hasattr(w, "text")}
-    for wanted in ("Draw", "Select", "Lyrics", "Transpose"):   # no Listen: a click always plays
+    for wanted in ("Draw", "Select", "Lyrics", "Transpose ▲▼"):   # no Listen: a click always plays
         assert wanted in labels, f"Notes has no {wanted!r} in its row"
     # the less-used actions are one click further, in the row's "more" menu
     assert set(window.note_editor.more_actions) == {"Type lyrics...", "Quantize", "Harmonize..."}

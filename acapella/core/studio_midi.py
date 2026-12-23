@@ -667,6 +667,9 @@ class MidiPluginMixin:
         if not self._plugin_windows or now < self._plugin_poll_at:
             return
         self._plugin_poll_at = now + 1.0
+        conn = getattr(self.engine, "conn", None)
+        if conn is not None and getattr(conn, "busy", False):
+            return                            # loading a plug-in: asking now would hold the window up
         for instance in list(self._plugin_windows):
             info = self.engine.plugin_info(instance=instance) if hasattr(self.engine, "plugin_info") else {}
             if not info:

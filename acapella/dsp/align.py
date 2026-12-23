@@ -70,7 +70,8 @@ def time_mapping(clip_y: np.ndarray, ref_y: np.ndarray, sr: int, ref_offset: flo
     clip_y = np.concatenate([pad, np.asarray(clip_y, dtype=np.float32).reshape(-1), pad])
     ref_y = np.concatenate([pad, np.asarray(ref_y, dtype=np.float32).reshape(-1), pad])
     fa, fb = features(clip_y, sr), features(ref_y, sr)
-    if len(fa) < 4 or len(fb) < 4:
+    # Silence has no features at all (every frame is zero), and nothing can be matched to it.
+    if len(fa) < 4 or len(fb) < 4 or not fa.any() or not fb.any():
         return np.array([0.0]), np.array([0.0])
     offset_frames = int(round(ref_offset / HOP_SECONDS))
     chunk = int(CHUNK_SECONDS / HOP_SECONDS)

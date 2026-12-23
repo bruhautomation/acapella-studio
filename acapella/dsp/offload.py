@@ -102,6 +102,7 @@ def warm_up() -> None:
         try:
             for _ in range(workers()):
                 _pool().submit(_import_analysis)
+            _pool().submit(_compile_kernels)
         except Exception:  # noqa: BLE001
             _reset()
 
@@ -109,6 +110,21 @@ def warm_up() -> None:
 def _import_analysis() -> bool:
     from . import analysis  # noqa: F401  (librosa, numba: the slow imports)
 
+    return True
+
+
+def _compile_kernels() -> bool:
+    """Compile what the window's own process runs, into numba's cache on disk. After an install or an
+    update the first tuned note or beatbox conversion otherwise compiled it on the spot, with the
+    window frozen for up to ten seconds. Once cached, this takes no time."""
+    import numpy as np
+
+    from . import beatbox_transcribe, psola
+
+    sr = 22050
+    tone = np.sin(2 * np.pi * 220.0 * np.arange(sr // 2) / sr).astype(np.float32)
+    psola.process(tone, sr, np.array([0.0, 0.5]), np.array([220.0, 220.0]), np.array([True, True]))
+    beatbox_transcribe.track_beats(np.arange(16) * 0.5, np.ones(16), 8.0, 120.0, 0.0)
     return True
 
 

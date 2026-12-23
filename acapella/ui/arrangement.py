@@ -3897,7 +3897,7 @@ class LanesCanvas(QWidget):
         finally:
             QApplication.restoreOverrideCursor()
         if not done:
-            QMessageBox.information(self, "Align", "Nothing to align: the takes do not overlap in time.")
+            QMessageBox.information(self, "Align", "Nothing to align: the takes do not overlap in time, or one of them is silent.")
         self.update()
 
     def _double(self, track_id: str, mode: str, take_id: str, ids: list[str]) -> None:

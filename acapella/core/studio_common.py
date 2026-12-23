@@ -243,6 +243,13 @@ def shift_song(project, beats: float) -> None:
         take.start_beat += beats
     for placement in project.pattern_clips:
         placement.start_beat = max(0.0, placement.start_beat + beats)
+    # A section that would end before bar 1 has nothing left in the song. Squeezed into the
+    # first quarter beat instead, it overlapped the section that really starts there.
+    gone = {s.id for s in project.sections if s.end_beat + beats <= 1e-6}
+    if gone and len(gone) < len(project.sections):
+        project.sections = [s for s in project.sections if s.id not in gone]
+        for section_id in gone:
+            project.progress.pop(section_id, None)
     for section in project.sections:
         section.start_beat = max(0.0, section.start_beat + beats)
         section.end_beat = max(section.start_beat + 0.25, section.end_beat + beats)
@@ -252,6 +259,10 @@ def shift_song(project, beats: float) -> None:
     for track in project.tracks:
         for param, points in list((track.automation or {}).items()):
             track.automation[param] = _shifted_automation(points, beats)
+    if gone:
+        from . import sections
+
+        sections.reassign_clips(project)
     settings = project.settings
     settings.loop_start_beat = max(0.0, settings.loop_start_beat + beats)
     settings.loop_end_beat = max(0.0, settings.loop_end_beat + beats)
