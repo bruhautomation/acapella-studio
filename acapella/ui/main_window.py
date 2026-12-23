@@ -1412,7 +1412,13 @@ class MainWindow(QMainWindow):
             self.audio_label.setToolTip("Audio is switched off for this run (ACAPELLA_NO_AUDIO is set).")
             self.setup_audio_badge.show()
             return
-        status = self.studio.apply_audio_settings()
+        self.audio_label.setText("Starting audio…")
+        self.audio_label.setToolTip("The audio engine is starting. You can already work on the song.")
+        self.studio.start_engine_then(self._open_audio)
+
+    def _open_audio(self) -> None:
+        # Already open if you pressed Play or opened Audio settings while the engine started.
+        status = self.studio.audio if self.studio.audio.ready else self.studio.apply_audio_settings()
         if not status.ready:
             self.statusBar().showMessage(status.message, 8000)
         if not getattr(self.studio.prefs, "audio_configured", True):
