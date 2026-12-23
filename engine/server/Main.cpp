@@ -410,7 +410,7 @@ private:
                 client = s.get();
             }
             std::string pending;
-            char buf[4096];
+            char buf[65536];
             while (! threadShouldExit())
             {
                 const int ready = s->waitUntilReady (true, 200);
@@ -418,10 +418,14 @@ private:
                 if (ready == 0) continue;
                 const int n = s->read (buf, sizeof (buf), false);
                 if (n <= 0) break;
+                // Only what just arrived can hold the line's end: looking through all of
+                // ``pending`` each time made a long preview (tens of MB) take half a minute.
+                size_t from = pending.size();
                 pending.append (buf, (size_t) n);
                 size_t nl;
-                while ((nl = pending.find ('\n')) != std::string::npos)
+                while ((nl = pending.find ('\n', from)) != std::string::npos)
                 {
+                    from = 0;                        // what follows the line is unread
                     auto line = juce::String::fromUTF8 (pending.data(), (int) nl).trim();
                     pending.erase (0, nl + 1);
                     if (line.isEmpty()) continue;
@@ -668,9 +672,18 @@ private:
         }
         if (cmd == "preview")
         {
-            // {"data": base64 float32, interleaved, "channels": n, "rate": sr}
+            // {"data": base64 float32, interleaved, "channels": n, "rate": sr}, or
+            // {"file": path} of the same bytes (a long one: minutes of audio are
+            // tens of MB, slow to send and parse as text).
             juce::MemoryOutputStream raw;
-            juce::Base64::convertFromBase64 (raw, msg["data"].toString());
+            if (const auto path = msg["file"].toString(); path.isNotEmpty())
+            {
+                juce::FileInputStream in { juce::File (path) };
+                if (! in.openedOk()) fail ("cannot read " + path);
+                raw.writeFromInputStream (in, -1);
+            }
+            else
+                juce::Base64::convertFromBase64 (raw, msg["data"].toString());
             const int ch = juce::jlimit (1, 2, (int) msg.getProperty ("channels", 1));
             const int frames = (int) (raw.getDataSize() / sizeof (float)) / ch;
             auto v = std::make_unique<OutputTap::Voice>();

@@ -1810,6 +1810,12 @@ class BeatsMixin:
             if take.track_id == track_id and take.id in in_use:
                 take.kind = "sound"
                 take.section_id = ""
+        # A clip copied to another part still plays this part's take. The take goes with
+        # it: deleted along with this part, the copy fell silent.
+        elsewhere = {c.take_id: c.track_id for c in self.project.clips if c.track_id != track_id}
+        for take in self.project.takes:
+            if take.track_id == track_id and take.id not in in_use and take.id in elsewhere:
+                take.track_id = elsewhere[take.id]
         self.project.clips = [c for c in self.project.clips if c.track_id != track_id]
         # Its placements too, or they outlive the track: never rendered, but
         # still counted by end_beat(), so the song would stay as long as drums

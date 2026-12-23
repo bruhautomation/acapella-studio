@@ -115,6 +115,7 @@ class Studio(AudioSetupMixin, RecordingMixin, MidiPluginMixin, EditingMixin, Cli
 
         #: When the project is next due to be written out, or None.
         self._autosave_due: float | None = None
+        self._autosave_error = ""
         self.session.subscribe(self._on_session_change)
 
         self.engine.on_stop = self._on_transport_stopped
@@ -270,6 +271,8 @@ class Studio(AudioSetupMixin, RecordingMixin, MidiPluginMixin, EditingMixin, Cli
             playback.reset()               # the loop brace and sources of the song being closed
         self.session = session
         self._autosave_due = None
+        self._autosave_error = ""
+        self.last_take = None              # Discard must not reach for the old song's take
         session.subscribe(self._on_session_change)
         self.renderer = Renderer(session)
         self.renderer.instrument_host = self._instrument_host
@@ -439,7 +442,9 @@ class Studio(AudioSetupMixin, RecordingMixin, MidiPluginMixin, EditingMixin, Cli
                 try:
                     self.recovery.snapshot_unsaved(self.project)
                 except OSError as exc:
-                    self.note_message(f"could not keep a recovery copy: {exc}")
+                    self._autosave_failed(f"could not keep a recovery copy: {exc}")
+                else:
+                    self._autosave_error = ""
             return False
         try:
             self.session.save(automatic=True)
@@ -457,10 +462,22 @@ class Studio(AudioSetupMixin, RecordingMixin, MidiPluginMixin, EditingMixin, Cli
             # Not straight into render_state.warnings: the next render replaces
             # that list, and losing the news that the song is not being saved is
             # the worst possible thing to lose.
-            self.note_message(f"autosave failed: {exc}")
+            self._autosave_failed(f"autosave failed: {exc}")
             return False
+        self._autosave_error = ""
         self.emit("autosaved")
         return True
+
+    #: How long after a save that failed (the disk was busy, a cloud folder had the file) to try again.
+    AUTOSAVE_RETRY_SECONDS = 15.0
+
+    def _autosave_failed(self, message: str) -> None:
+        """Say it once, and try again shortly: it used to wait for the next edit, so work done
+        just before a break stayed unsaved."""
+        self._autosave_due = time.monotonic() + self.AUTOSAVE_RETRY_SECONDS
+        if message != self._autosave_error:
+            self._autosave_error = message
+            self.note_message(message)
 
     def request_render(self, reason: str = "") -> None:
         """Queue a background render; coalesces rapid edits into one pass.
@@ -472,7 +489,7 @@ class Studio(AudioSetupMixin, RecordingMixin, MidiPluginMixin, EditingMixin, Cli
         if getattr(self, "_render_closed", False):
             return                                   # closed: nothing renders any more
         if self._bridge is not None:
-            self._bridge.sync_mix()
+            self._bridge.sync_edit()
         with self._render_lock:
             self._render_generation += 1
             generation = self._render_generation
@@ -968,6 +985,8 @@ class Studio(AudioSetupMixin, RecordingMixin, MidiPluginMixin, EditingMixin, Cli
         self._service_practice()
         if self._midi_queue:
             self._apply_midi()
+        if self._bridge is not None and getattr(self._bridge, "midi_waiting", False):
+            self._bridge.update_midi()
         messages: list[str] = []
         if self._plugin_open_results:
             messages += self._finish_plugin_opens()

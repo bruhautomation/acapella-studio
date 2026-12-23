@@ -642,3 +642,70 @@ def test_a_loop_take_is_captured_straight_and_aligned(tmp_path):
         np.testing.assert_allclose(audio[480], [0.1, 0.2], rtol=1e-6)
     finally:
         engine.close()
+
+
+# ----------------------------------------------------------------------------
+# The window never waits for a busy engine
+# ----------------------------------------------------------------------------
+def test_a_long_preview_goes_through_a_file_not_the_message(tmp_path):
+    """Minutes of audio as text in the message held the window up for ten seconds."""
+    log = tmp_path / "log.jsonl"
+    engine = rt.EngineClient(connection_factory=factory(log))
+    engine.ensure_server()
+    try:
+        engine.preview(np.zeros(engine.PREVIEW_INLINE_FRAMES + 1, dtype=np.float32))
+        engine.preview(np.zeros(480, dtype=np.float32))
+        long, short = [m for m in sent(log) if m["cmd"] == "preview"]
+        assert long["file"] and "data" not in long
+        assert not Path(long["file"]).exists()               # removed once the server has read it
+        assert short["data"] and "file" not in short
+    finally:
+        engine.close()
+
+
+def test_edits_do_not_wait_for_a_plugin_to_load(tmp_path):
+    """While the engine loads a plug-in it answers nothing: an edit made then is sent by the
+    render worker, and the edit that brings the plug-in in never loads it on the window's thread."""
+    import threading
+
+    studio = make(tmp_path)
+    log = tmp_path / "log.jsonl"
+    engine = rt.EngineClient(connection_factory=factory(log))
+    studio.engine = engine
+    studio._bridge = rt.RealtimeBridge(studio, engine)
+    engine.ensure_server()
+    try:
+        studio.request_render("test")
+        assert studio.wait_for_render(30)
+        threads = []
+        real = engine.call
+
+        def call(cmd, **kw):
+            if cmd == "live_notes" and (kw.get("instrument") or {}).get("plugin_path"):
+                threads.append(threading.current_thread())
+            return real(cmd, **kw)
+        engine.call = call
+        studio._bridge.forget()                              # the scene binds engine.call
+        studio.request_render("test")
+        assert studio.wait_for_render(30)
+        keys = studio.add_instrument_track("Keys", plugin_path="C:/none/Big Sampler.vst3")
+        assert studio.wait_for_render(30)
+        assert threads and threading.current_thread() not in threads
+        assert any(m["cmd"] == "live_notes" and m["id"] == keys.id for m in sent(log))
+
+        # Busy with something slow: the edit returns without a word, the worker's pass follows.
+        conn = engine.conn
+        with conn._pending_lock:
+            conn._in_flight[-1] = ("instrument_render", time.monotonic())
+        assert conn.busy
+        mark = len(sent(log))
+        studio.project.tracks[0].pan = 0.25
+        studio._bridge.sync_edit()
+        assert not after(log, mark)
+        with conn._pending_lock:
+            del conn._in_flight[-1]
+        assert not conn.busy
+        studio._bridge.sync_edit()
+        assert any(m.get("pan") == 0.25 for m in after(log, mark))
+    finally:
+        studio.shutdown()

@@ -480,6 +480,11 @@ class ClipsMixin:
         onsets = an.detect_onsets(audio, sr)
         end = clip_edit.source_end(self.project, clip)
 
+        inside = [t for t in onsets
+                  if clip.source_start + warp.MIN_MARKER_GAP < t < end - warp.MIN_MARKER_GAP]
+        if not inside:
+            return 0                        # nothing to pin: leave Follow tempo as it is
+
         def run():
             if not warp.warped(clip):
                 warp.follow(self.project, clip, True)
@@ -861,13 +866,15 @@ class ClipsMixin:
                  if (c.id in ids) or (track_id and c.track_id == track_id and not c.mute)]
         if not clips:
             return 0
+        if mode is not None:
+            mode = QuantizeMode(mode)       # an unknown one fails here, before the edit is open
         self.session.begin("quantize clips")
         for clip in clips:
             q = clip.quantize
             q.enabled = bool(enabled)
             q.strength = max(0.0, min(1.0, float(strength)))
             if mode is not None:
-                q.mode = QuantizeMode(mode) if not isinstance(mode, QuantizeMode) else mode
+                q.mode = mode
             if division is not None:
                 q.grid_division = int(division)
         self.session.commit("quantize")

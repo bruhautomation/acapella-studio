@@ -90,6 +90,8 @@ def main() -> None:
                 else:
                     reply["device"] = {"type": msg.get("type"), "name": msg.get("output"),
                                        "rate": msg.get("rate", 48000), "block": msg.get("block", 256)}
+            elif cmd == "preview":
+                reply["frames"] = 1
             elif cmd == "subscribe":
                 state["subscribed"] = bool(msg.get("on", True))
             elif cmd == "play":

@@ -148,6 +148,7 @@ class CowriterPanel(QFrame):
         self.intent = "harmonize"
         self._hover: int | None = None
         self._audio_cache: dict[tuple, object] = {}
+        self._audio_of = None                  # the state of the song those were made from
         self._serial = 0
         self._cancel: threading.Event | None = None
         self.last_preview_ms: float | None = None
@@ -559,6 +560,11 @@ class CowriterPanel(QFrame):
 
     def _audio_for(self, s: CA.Suggestion):
         key = self._key_for(s)
+        # The song may have been edited or a part muted since: Play would sound the old mix.
+        now = getattr(self.studio, "_render_generation", 0)
+        if now != self._audio_of:
+            self._audio_cache.clear()
+            self._audio_of = now
         if key not in self._audio_cache:
             studio = self.studio
             sr = int(getattr(studio.renderer, "sample_rate", 44100) or 44100)
