@@ -6,6 +6,7 @@ are always called on a Studio, so ``self`` here is the whole controller.
 from __future__ import annotations
 
 import os
+import threading
 import time
 
 import numpy as np
@@ -82,6 +83,37 @@ class AudioSetupMixin:
         self.engine = AudioEngine(old.sample_rate, old.block_size)
         self.engine.on_stop = self._on_transport_stopped
         self.note_message(f"real-time engine unavailable ({reason}); using the classic engine")
+
+    def start_engine_then(self, done) -> None:
+        """Start the real-time engine's process on a worker, then call ``done()`` on the GUI thread.
+
+        Starting it takes up to 15 s when the disk is busy or a virus scanner reads it first, and
+        the window froze for all of that as the app opened. If it cannot start, the classic engine
+        takes over before ``done``, rather than waiting for a second try. GUI thread.
+        """
+        engine = self.engine
+        if self._bridge is None or not hasattr(engine, "ensure_server"):
+            done()
+            return
+
+        def finish(error: str) -> None:
+            if getattr(self, "_render_closed", False):
+                return                               # the app closed meanwhile
+            if error and engine is self.engine and self._bridge is not None and not engine.is_open:
+                self._fall_back_to_classic(error)
+            done()
+
+        def work() -> None:
+            error = ""
+            try:
+                engine.ensure_server()
+            except Exception as exc:  # noqa: BLE001 - whatever went wrong, audio still has to open
+                error = str(exc) or "it did not start"
+            if getattr(self, "_render_closed", False):
+                engine.close()                       # started too late for shutdown() to stop it
+            self.post(finish, error)
+
+        threading.Thread(target=work, name="acapella-engine-start", daemon=True).start()
 
     def set_engine_kind(self, kind: str) -> AudioStatus:
         """Switch between the real-time and classic engines (an Audio settings choice)."""

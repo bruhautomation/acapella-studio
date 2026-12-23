@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QMessageBox, QProgressBar, QPushButton,
                                QTextBrowser, QVBoxLayout)
 
-from ..core import updates as U
+from ..core import diagnostics, updates as U
 from ..version import __version__
 
 
@@ -125,6 +125,9 @@ class UpdateDialog(QDialog):
         # Close the normal way: a song with unsaved changes is asked about, and a "Cancel" there keeps
         # the app open and the installer unstarted.
         if window.close():
+            # The window is gone, so nothing can freeze: Windows may check the installer for
+            # several seconds before it starts, and that was logged as the window not responding.
+            diagnostics.stop_watchdog()
             try:
                 U.launch_installer(path)
             except OSError as exc:
