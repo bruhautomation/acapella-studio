@@ -3,7 +3,7 @@
 What changed in each version of Acapella Studio, newest first. The app shows a version's section in
 **Help > What's new**, once after an update, and the release notes on GitHub carry the same text.
 
-## Unreleased
+## 0.4.0 (2026-12-26)
 
 **Simple and Advanced modes.** A switch at the right end of the header. Simple, the default, shows what you
 need to record, tune and mix. Advanced adds time signatures and tempo changes, tap tempo, record modes,
@@ -24,6 +24,18 @@ interface has more than one input, and the Glide, Slide, Press and Lift lanes on
 **The demo song sounds like singing.** *Harmony Road*, the song the lessons use, has new voices that sing the
 words, a new hand-written four-part harmony, and vocal percussion that builds from the verse to the chorus.
 If you opened the demo before, your old copy is kept, and File > Open demo song now opens the new one.
+
+**A keyboard map.** A picture of the keyboard that shows what every key does, including the keys that play
+notes. Open it with Map beside Keys, Help > Keyboard map, or F3.
+
+**Fewer freezes.** The window no longer waits for the audio engine to start, for a long imported recording to
+preview, or for a plug-in to load while you edit.
+
+**Fixes.**
+- Deleting a part no longer silences clips you copied from it onto other parts.
+- An autosave that fails is tried again.
+- Aligning to a silent take says there is nothing to align, instead of failing.
+- The Co-writer's Play follows edits you made after it suggested its ideas.
 
 ## 0.3.0 (2026-12-21)
 
