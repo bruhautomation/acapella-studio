@@ -21,6 +21,8 @@ TEXT_DIM = "#8F98AC"
 TEXT_FAINT = "#5B6479"
 ACCENT = "#8B5CFF"          # the logo's violet layer: selection, focus, active controls
 ACCENT_DIM = "#4B3593"
+TOGGLE_ON = "#B79CFF"       # a switched-on toggle: the whole button, never just its outline
+ON_TOGGLE = "#14101F"       # the text and icon on it
 WARM = "#FF8A4C"            # the coral layer: the playhead, highlights
 RECORD = "#FF4D5E"
 PLAY = "#2EC4B6"
@@ -35,7 +37,9 @@ ICONS = (Path(__file__).resolve().parent / "icons").as_posix()
 
 # ---------------------------------------------------------------------------- design tokens
 # Colour roles -- each colour means one thing, so it can be read at a glance:
-#   ACCENT (violet)  selection and keyboard focus only
+#   ACCENT (violet)  selection only
+#   TOGGLE_ON (light violet, filled)  a button that is switched on
+#   TEXT (white outline)  the control the Tab key is on; a mouse click never draws it
 #   RECORD (red)     arm and record only
 #   PLAY (teal)      "playing" only
 #   track colours    only on clips and the track's own chip
@@ -155,9 +159,11 @@ QPushButton {{
 }}
 QPushButton:hover {{ background: {BG_HOVER}; border-color: {TEXT_FAINT}; }}
 QPushButton:pressed {{ background: {LINE}; }}
-QPushButton:focus {{ border-color: {ACCENT}; }}
 QPushButton:disabled {{ color: {TEXT_FAINT}; border-color: {LINE_SOFT}; }}
-QPushButton:checked {{ background: {ACCENT_DIM}; border-color: {ACCENT}; }}
+/* On is the whole button lit; an outline alone did not say on or off. */
+QPushButton:checked {{ background: {TOGGLE_ON}; border-color: {TOGGLE_ON}; color: {ON_TOGGLE}; }}
+QPushButton:checked:hover {{ background: #C7B1FF; border-color: #C7B1FF; }}
+QPushButton:checked:disabled {{ background: {ACCENT_DIM}; border-color: {ACCENT_DIM}; color: {TEXT_DIM}; }}
 QPushButton[role="primary"] {{ background: {ACCENT}; border-color: {ACCENT}; font-weight: 600; }}
 QPushButton[role="primary"]:hover {{ background: #9D75FF; }}
 QPushButton[role="ghost"] {{ background: transparent; border-color: transparent; color: {TEXT_DIM}; }}
@@ -208,10 +214,8 @@ QLabel[role="group-caption"] {{
     color: {TEXT_FAINT}; font-size: 10px; font-weight: 600; letter-spacing: 1px; padding: 0;
 }}
 QPushButton[role="compact"] {{ padding: 2px {SPACE_S}px; }}
-QPushButton[role="compact"]:checked {{ background: {BG_HOVER}; border-color: {ACCENT}; }}
 QPushButton[role="compact-icon"] {{ padding: 2px; }}
-QPushButton[role="compact-icon"]:checked {{ background: {BG_HOVER}; border-color: {ACCENT}; }}
-/* Song | Loop: one segmented switch. The chosen side is the selection, so violet. */
+/* Song | Loop: one segmented switch, one side always chosen. Quieter than a lit toggle, which means "on". */
 QPushButton[role="segment-left"], QPushButton[role="segment-right"], QPushButton[role="segment-middle"] {{
     background: {BG_RAISED}; color: {TEXT_DIM}; border: 1px solid {LINE};
     padding: 2px {SPACE_M}px; font-weight: 600;
@@ -221,7 +225,7 @@ QPushButton[role="segment-right"] {{ border-top-left-radius: 0; border-bottom-le
 QPushButton[role="segment-middle"] {{ border-radius: 0; border-left: none; }}
 QPushButton[role="segment-left"]:checked, QPushButton[role="segment-right"]:checked,
 QPushButton[role="segment-middle"]:checked {{
-    background: {ACCENT_DIM}; color: {TEXT}; border-color: {ACCENT};
+    background: {ACCENT_DIM}; color: {TEXT}; border-color: {ACCENT_DIM};
 }}
 
 /* The editor zone's tabs (Notes, Pitch, Beat Box, Steps | Mixer): one level, underlined when chosen. */
@@ -231,15 +235,13 @@ QPushButton[role="zone-tab"] {{
 }}
 QPushButton[role="zone-tab"]:hover {{ color: {TEXT}; background: transparent; }}
 QPushButton[role="zone-tab"]:checked {{ color: {TEXT}; background: transparent; border-bottom: 2px solid {ACCENT}; }}
-QPushButton[role="zone-tab"]:focus {{ border-color: transparent; }}
-QPushButton[role="zone-tab"]:checked:focus {{ border-bottom: 2px solid {ACCENT}; }}
 
 QToolButton {{
     background: transparent; border: 1px solid transparent;
     border-radius: {RADIUS_CONTROL}px; padding: 4px;
 }}
 QToolButton:hover {{ background: {BG_HOVER}; border-color: {LINE}; }}
-QToolButton:checked {{ background: {ACCENT_DIM}; border-color: {ACCENT}; }}
+QToolButton:checked {{ background: {ACCENT_DIM}; border-color: {ACCENT_DIM}; }}
 QToolButton[role="icon"] {{ padding: 3px; }}
 
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
@@ -412,7 +414,6 @@ QPlainTextEdit, QTextEdit {{
 QComboBox QAbstractItemView::item {{ padding: 4px 8px; min-height: 20px; }}
 QComboBox QAbstractItemView::item:hover {{ background: {BG_HOVER}; }}
 QToolButton:pressed {{ background: {LINE}; }}
-QToolButton:focus {{ border-color: {ACCENT}; }}
 QToolButton:disabled {{ color: {TEXT_FAINT}; }}
 QMenu::separator {{ height: 1px; background: {LINE}; margin: 4px 8px; }}
 QMenu::item:disabled {{ color: {TEXT_FAINT}; }}
@@ -423,8 +424,10 @@ QMenu::item {{ padding-right: 28px; }}
 QMenu::indicator:checked {{ image: url({ICONS}/qss/check.svg); }}
 QAbstractItemView {{ outline: none; }}
 /* Qt's own focus frame (a white or dotted box inside the button) looked crude: focus is the
-   violet border (and a fill on buttons that own their border colour). */
+   white border, and only when the Tab key got there (see _install_focus_marker): a clicked button used
+   to keep a violet outline that looked like "on". */
 QPushButton, QToolButton, QCheckBox, QRadioButton {{ outline: none; }}
+QPushButton[kbfocus="true"]:focus, QToolButton[kbfocus="true"]:focus {{ border-color: {TEXT}; }}
 QListWidget::item:hover, QTreeWidget::item:hover {{ background: {BG_HOVER}; }}
 QHeaderView::section:hover {{ color: {TEXT}; }}
 QAbstractScrollArea::corner {{ background: {BG_DEEP}; border: none; }}
@@ -459,6 +462,33 @@ def apply(app) -> None:
     app.setPalette(palette)
     app.setStyleSheet(STYLESHEET)
     _install_tooltip_wrapper(app)
+    _install_focus_marker(app)
+
+
+def _install_focus_marker(app) -> None:
+    """Mark a button the keyboard moved to (``kbfocus``), so the stylesheet outlines it. Qt has no
+    :focus-visible, and :focus alone also outlined every button just clicked."""
+    from PySide6.QtCore import QEvent, QObject, Qt
+    from PySide6.QtWidgets import QAbstractButton
+
+    if getattr(app, "_focus_marker", None) is not None:
+        return
+    by_key = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason,
+              Qt.FocusReason.ShortcutFocusReason)
+
+    class _Mark(QObject):
+        def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt naming
+            kind = event.type()
+            if kind in (QEvent.Type.FocusIn, QEvent.Type.FocusOut) and isinstance(obj, QAbstractButton):
+                on = kind == QEvent.Type.FocusIn and event.reason() in by_key
+                if bool(obj.property("kbfocus")) != on:
+                    obj.setProperty("kbfocus", on)
+                    obj.style().unpolish(obj)
+                    obj.style().polish(obj)
+            return False
+
+    app._focus_marker = _Mark(app)
+    app.installEventFilter(app._focus_marker)
 
 
 #: Plain tooltips longer than this are shown as a wrapped paragraph.

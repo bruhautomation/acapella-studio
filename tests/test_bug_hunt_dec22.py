@@ -135,6 +135,7 @@ def test_recording_again_closes_the_last_takes_card(qt_app, tmp_path):  # noqa: 
 
     hidden = []
     window = SimpleNamespace(studio=SimpleNamespace(recording=True),
-                             take_toast=SimpleNamespace(hide=lambda: hidden.append(1)))
+                             take_toast=SimpleNamespace(hide=lambda: hidden.append(1)),
+                             arrangement=SimpleNamespace(_place_range_bar=lambda: None))
     MainWindow._on_studio_event(window, "transport")
     assert hidden == [1]

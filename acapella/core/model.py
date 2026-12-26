@@ -1131,7 +1131,7 @@ class ProjectSettings:
     #: 0 means unknown: a project saved before this was recorded, which is read
     #: as "measured at whatever rate the project is at now", the old behaviour.
     latency_samples_rate: int = 0
-    click_enabled: bool = True
+    click_enabled: bool = False
     click_gain_db: float = -8.0
     count_in_bars: int = 2
     #: The METRONOME group's Count-in box. Off, Record starts on the downbeat.
@@ -1159,7 +1159,10 @@ class ProjectSettings:
     #: Input quantize for those takes, as a grid division (16 = 1/16); 0 is off.
     pattern_record_quantize: int = 0
     monitor_gain_db: float = 0.0
-    monitor_enabled: bool = True
+    monitor_enabled: bool = False
+    #: 1: the click and Monitor start off. A song saved before that carries the old default (on), which
+    #: nobody chose, so Session._read switches both off once.
+    hearing_defaults: int = 1
     loop_enabled: bool = False
     #: "song" plays from the playhead to the end; "loop" repeats the section
     #: being worked on, FL Studio's pattern/song switch. What Space does.

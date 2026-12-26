@@ -645,9 +645,9 @@ def lessons() -> list[Lesson]:
                        show_me=lambda w: w.transport.punch.click()),
                    LessonStep(
                        "Put the markers round the line",
-                       "Drag the red markers on the ruler so they cover just the line to fix, with a little "
-                       "room either side.",
-                       task="Drag a red marker on the ruler.",
+                       "Drag along the bar numbers, across just the line to fix, with a little room either side. "
+                       "The red markers move there. You can also drag either marker on its own.",
+                       task="Drag along the bar numbers at the top.",
                        target=lambda w: w.arrangement.ruler,
                        watch=_punch),
                    LessonStep(
@@ -803,8 +803,9 @@ def lessons() -> list[Lesson]:
                        "Changes over time",
                        "To make something change during the song (the keys fade in for the chorus, say), "
                        "use automation: the automation button on a track draws a line for its volume, pan "
-                       "or any effect knob.",
-                       target=lambda w: _header_part(w, "automation")),
+                       "or any effect knob. It is one of the extras that Advanced, at the top right, shows.",
+                       target=lambda w: (_header_part(w, "automation") if w.transport.advanced
+                                         else w.transport.view_switch)),
                ]),
 
         Lesson("share", "8. Save and share",

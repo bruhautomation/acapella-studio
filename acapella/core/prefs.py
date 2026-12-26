@@ -257,16 +257,22 @@ class Preferences:
     audio_configured: bool = False
 
     # -- monitoring and practice defaults ---------------------------------
-    click_enabled: bool = True
+    click_enabled: bool = False
     click_gain_db: float = -8.0
     count_in_bars: int = 2
     count_in_enabled: bool = True
-    monitor_enabled: bool = True
+    monitor_enabled: bool = False
+    #: 1: the click and Monitor start off. An older preferences file holds the old default (on): load()
+    #: switches both off once, and after that they are remembered as you leave them.
+    hearing_defaults: int = 1
     monitor_gain_db: float = 0.0
     guide_tones_enabled: bool = True
     guide_gain_db: float = -12.0
 
     # -- window and workflow ----------------------------------------------
+    #: The header's Simple | Advanced switch. Simple leaves out what a first song does not need
+    #: (time signature changes, automation, record modes...); nothing in the song changes.
+    advanced_mode: bool = False
     window_geometry: str = ""
     window_state: str = ""
     recent_projects: list[str] = field(default_factory=list)
@@ -329,6 +335,8 @@ class Preferences:
                 setattr(prefs, key, _coerce(hints[key], value))
             except Exception:  # noqa: BLE001 - a bad value falls back
                 continue
+        if "hearing_defaults" not in data:
+            prefs.click_enabled = prefs.monitor_enabled = False
         return prefs
 
     def save(self) -> bool:

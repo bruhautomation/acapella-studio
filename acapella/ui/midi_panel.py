@@ -93,7 +93,7 @@ class ComputerKeysButton(QPushButton):
         self.setCheckable(True)
         self.setToolTip(self.TIP)
         self.setAccessibleName("Computer keyboard plays notes")
-        self.setIcon(icon("keyboard", theme.TEXT_DIM, active=theme.TEXT))
+        self.setIcon(icon("keyboard", theme.TEXT_DIM, active=theme.ON_TOGGLE))
         self.setIconSize(QSize(14, 14))
         self.setFixedHeight(theme.HEIGHT_S)
         self.setProperty("role", "compact")

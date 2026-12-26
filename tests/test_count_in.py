@@ -142,6 +142,7 @@ def test_the_song_still_clicks_after_the_count_in(ready):
     studio, _started = ready
     section = studio.project.ordered_sections()[0]
     studio.project.settings.count_in_bars = 2
+    studio.project.settings.click_enabled = True        # the metronome starts off
     studio.start_recording(section)
 
     positions = studio.engine._click_pos

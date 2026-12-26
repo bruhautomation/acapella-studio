@@ -794,9 +794,9 @@ def test_a_monitoring_setting_is_saved_and_remembered(studio):
 
 def test_a_monitoring_setting_is_not_an_undo_step(studio):
     depth = steps(studio)
-    assert studio.set_session_setting("click_enabled", False)
+    assert studio.set_session_setting("click_enabled", True)
     assert steps(studio) == depth, "it changes what you hear working, not the song"
-    assert studio.engine.click_gain == 0.0, "and it reaches the click at once"
+    assert studio.engine.click_gain > 0.0, "and it reaches the click at once"
 
 
 def test_setting_a_monitoring_value_to_what_it_is_changes_nothing(studio):

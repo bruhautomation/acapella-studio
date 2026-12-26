@@ -82,11 +82,19 @@ def assert_in_sight(widget: QWidget, window, name: str) -> None:
     assert widget.width() >= widget.minimumSizeHint().width(), f"{name} is squeezed"
 
 
+@pytest.mark.parametrize("advanced", [False, True], ids=["simple", "advanced"])
 @pytest.mark.parametrize("size", LAPTOPS, ids=lambda s: f"{s[0]}x{s[1]}")
-def test_the_tempo_and_key_are_in_sight_and_editable_on_a_laptop(window, qt_app, size):
+def test_the_tempo_and_key_are_in_sight_and_editable_on_a_laptop(window, qt_app, size, advanced):
+    window.transport.set_advanced(advanced)
     bar = at(window, qt_app, *size)
-    for name in ("bpm", "key", "song"):
+    for name in ("bpm", "key"):
         assert_in_sight(getattr(bar, name), window, name)
+    for switch in (bar.simple_mode, bar.advanced_mode):    # beside the strip, so never folded away
+        assert switch.isVisible() and window.rect().contains(shown_rect(switch, window))
+    if advanced:                                      # the time signature is an Advanced control
+        assert_in_sight(bar.song, window, "song")
+    else:
+        assert not bar.song.isVisible()
     assert "SONG" not in bar._hidden_groups
     assert bar.bpm.isEnabled() and not bar.bpm.isReadOnly()
     assert bar.key.isEnabled() and bar.key.menu() is not None
@@ -94,10 +102,12 @@ def test_the_tempo_and_key_are_in_sight_and_editable_on_a_laptop(window, qt_app,
     assert "/" in bar.song.text()
 
 
+@pytest.mark.parametrize("advanced", [False, True], ids=["simple", "advanced"])
 @pytest.mark.parametrize("size", LAPTOPS, ids=lambda s: f"{s[0]}x{s[1]}")
-def test_no_transport_control_is_cut_off(window, qt_app, size):
+def test_no_transport_control_is_cut_off(window, qt_app, size, advanced):
     """Everything the bar shows is wholly in view: what does not fit steps aside behind More,
     rather than running off the edge (Count-in was cut at 1229 px)."""
+    window.transport.set_advanced(advanced)
     bar = at(window, qt_app, *size)
     assert not bar.strip.horizontalScrollBar().isVisible(), "the bar has to be scrolled to see it all"
     controls = {

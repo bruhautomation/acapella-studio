@@ -253,11 +253,23 @@ ACTION_TIPS = {
     "Practice": "Practice on/off: sing along with your live pitch shown on the editor; "
                 "Play/Stop run passes, each scored",
     "Stop practice": "Leave Practice mode (the editor is left as it was)",
-    "Punch on / off": "Record only between the red markers on the ruler (they start on the loop, "
-                      "the selection or the section under the playhead)",
-    "Punch-record the selection": "Set the red markers to the selected clips (or the loop) and record "
-                                  "just that, after the count-in",
+    "Punch on / off": "Record only between the red markers on the ruler. Drag along the bar numbers "
+                      "to choose where; otherwise they start on the selected clips, the loop or the section",
+    "Punch-record the selection": "Record only the part you dragged out on the ruler (or the selected "
+                                  "clips, or the loop), after the count-in",
 }
+
+#: Menu commands that only Advanced mode lists (the header's Simple | Advanced switch).
+ADVANCED_COMMANDS = (
+    "File > Save as template...",
+    "Edit > Quantize clips...", "Edit > Reverse clips",
+    "Song > Tempo, time signature and key...", "Song > Where the song starts (lead-in)...",
+    "Song > Bar 1 starts at the playhead", "Song > Co-writer on a whole section",
+    "Transport > Write automation",
+    "Tracks > Freeze / unfreeze this track", "Tracks > Bounce this track in place", "Tracks > Track groups...",
+    "View > Taller tracks", "View > Shorter tracks", "View > Collapse all tracks", "View > Expand all tracks",
+    "Audio > Re-render everything",
+)
 
 #: What each tab at the bottom of the window is for.
 #: Commands that open a tool that guesses (AI, listening, the co-writer): their tooltips say so, and the
@@ -1220,6 +1232,8 @@ class MainWindow(QMainWindow):
         for menu in (edit_menu, parts_menu, sections_menu, tune_menu, view_menu):
             menu.aboutToShow.connect(self._update_actions)
         self.apply_shortcuts()
+        self._advanced_places: list[tuple] = []
+        self._fit_menus_to_mode()
 
     def _action(self, menu, text: str, shortcut, slot) -> QAction:
         action = QAction(text, self)
@@ -1234,6 +1248,29 @@ class MainWindow(QMainWindow):
         menu.addAction(action)
         self.addAction(action)
         return action
+
+    # -- Simple and Advanced -----------------------------------------------
+    def _fit_menus_to_mode(self) -> None:
+        """Take the Advanced commands out of the menus in Simple mode, and put them back where they were.
+        Only out of the menus: their keys and Ctrl+K go on working."""
+        for menu, action, before in reversed(self._advanced_places):
+            menu.insertAction(before, action)                # before None: at the end
+        self._advanced_places = []
+        if getattr(self.studio.prefs, "advanced_mode", False):
+            return
+        for name in ADVANCED_COMMANDS:
+            action, menu = self._commands[name][:2]
+            items = menu.actions()
+            after = items[items.index(action) + 1:]
+            self._advanced_places.append((menu, action, after[0] if after else None))
+            menu.removeAction(action)
+
+    def _mode_switched(self, advanced: bool) -> None:
+        self._fit_menus_to_mode()
+        self.arrangement.refresh()
+        self.statusBar().showMessage(
+            "Advanced mode: every control and menu command is showing" if advanced else
+            "Simple mode: the extra controls are put away. Your song has not changed", 4000)
 
     @staticmethod
     def _command_name(menu, text: str) -> str:
@@ -1376,6 +1413,10 @@ class MainWindow(QMainWindow):
         self.steps_view.changed.connect(self._steps_used)
 
         self.arrangement.seek.connect(self.studio.seek_beat)
+        self.arrangement.rangeChosen.connect(self._range_chosen)
+        self.arrangement.range_bar.recordRequested.connect(self._punch_record_selection)
+        self.arrangement.range_bar.loopRequested.connect(self._loop_range)
+        self.transport.advancedChanged.connect(self._mode_switched)
         self.arrangement.clipSelected.connect(self._clip_selected)
         self.arrangement.clipActivated.connect(self._open_pitch_editor)
         self.arrangement.clipActivated.connect(lambda _id: self._show_clip_drawer(True))
@@ -1485,6 +1526,8 @@ class MainWindow(QMainWindow):
 
     def _on_studio_event(self, event: str) -> None:
         """Always runs on the GUI thread, whatever thread emitted the event."""
+        if event == "transport":
+            self.arrangement._place_range_bar()          # out of the way while recording
         if event in ("project", "saved"):
             self._refresh_all()
             if self.studio.session is not self._shown_session:
@@ -2393,8 +2436,11 @@ class MainWindow(QMainWindow):
         self.studio.playback.play(beat)
 
     def _loop_selection(self) -> None:
-        """Ctrl+Shift+L: loop what is selected -- notes in the Notes tab, clips on the timeline,
-        else the current section. Loop mode then repeats exactly that."""
+        """Ctrl+Shift+L: loop what is selected -- a stretch dragged out, notes in the Notes tab, clips on
+        the timeline, else the current section. Loop mode then repeats exactly that."""
+        if self.arrangement.time_range is not None:
+            self._loop_range()
+            return
         span = None
         editor = self.note_editor
         if self.tabs.currentWidget() is editor and editor.canvas.selected and editor.canvas.part is not None:
@@ -2750,8 +2796,23 @@ class MainWindow(QMainWindow):
         self._practice_layer().sync()
         self.transport.refresh()
 
+    def _range_chosen(self, start: float, end: float) -> None:
+        """A stretch was dragged out on the ruler or the tracks. With Punch on it is what Punch records."""
+        if getattr(self.studio.project.settings, "punch_enabled", False) and not self.studio.recording:
+            self.studio.set_punch_range(start, end)
+            self.arrangement.ruler.update()
+
+    def _loop_range(self) -> None:
+        span = self.arrangement.time_range
+        if span is not None:
+            self.studio.playback.loop(*span)
+            self.transport.refresh()
+            self.arrangement.set_time_range(None)            # the loop brace shows it from here on
+
     def _selection_span(self):
-        """The selected clips' span, else the loop range, else None."""
+        """The stretch dragged out on the ruler, else the selected clips' span, else the loop range, else None."""
+        if self.arrangement.time_range is not None:
+            return self.arrangement.time_range
         ids = set(self.arrangement.lanes.selected_ids()) if hasattr(self.arrangement.lanes, "selected_ids") else set()
         clips = [c for c in self.studio.project.clips if c.id in ids]
         if clips:
@@ -2759,9 +2820,12 @@ class MainWindow(QMainWindow):
         return getattr(getattr(self.studio, "playback", None), "loop_range", None)
 
     def _set_punch(self, on) -> None:
-        """Punch on/off (``None`` toggles), starting from the selection or loop when new."""
+        """Punch on/off (``None`` toggles). A stretch dragged out is what it records; otherwise the last
+        range, or when new the selected clips, the loop or the section."""
         if on is None:
             on = not bool(getattr(self.studio.project.settings, "punch_enabled", False))
+        if on and self.arrangement.time_range is not None:
+            self.studio.set_punch_range(*self.arrangement.time_range)
         state = self.studio.set_punch_enabled(bool(on), default=self._selection_span())
         self.transport.refresh()
         self.arrangement.ruler.update()
@@ -2775,9 +2839,13 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Punch off: Record starts at the playhead", 3000)
 
     def _punch_record_selection(self) -> None:
+        if self.studio.recording:
+            return
         span = self._selection_span()
         if span is None and self.studio.punch_range() is None:
-            self.statusBar().showMessage("Select clips or set a loop first, then Shift+R", 4000)
+            self.statusBar().showMessage("Drag along the bar numbers to choose a part first, then Shift+R", 4000)
+            return
+        if not self._prepare_to_record():
             return
         if span is not None:
             self.studio.set_punch_range(*span)
@@ -2786,7 +2854,9 @@ class MainWindow(QMainWindow):
         try:
             self.studio.start_recording(punch=self.studio.punch_range())
         except EngineError as exc:
-            QMessageBox.warning(self, "Cannot record", str(exc))
+            self._explain_cannot_record(exc)
+            return
+        self.arrangement.set_time_range(None)                # the red markers show it from here on
 
     def _reset_hints(self) -> None:
         self.hints.reset()

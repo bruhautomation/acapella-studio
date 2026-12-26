@@ -173,8 +173,9 @@ def steps(window) -> list[Step]:
     return [
         Step("Welcome to Acapella Studio", "Press ▶ to play, ■ to stop, or Space.",
              "Acapella Studio records a cappella: one track per voice, all sung by you. Space plays and stops; "
-             "drag along the ruler at the top to scrub. Shift+Space plays from the mouse. P plays the "
-             "section you are in, L loops it. The demo song's loop region is its chorus.",
+             "click the bar numbers at the top to move, or drag along them to choose a part to loop or record "
+             "(Alt+drag to scrub). Shift+Space plays from the mouse. P plays the section you are in, "
+             "L loops it. The demo song's loop region is its chorus.",
              lambda w: w.transport.play),
         Step("Record", "Press ● to record from the orange line.",
              "The orange line is the playhead. Record arms the selected track for you and counts you in. "
@@ -208,7 +209,7 @@ def steps(window) -> list[Step]:
              "Breaths finds them and turns them down. The demo's Lead double was made this way.",
              _a_clip, _select_lead),
         Step("Mix", "The Mixer: volume and left/right for each track.",
-             "Tab switches editor and mixer. A track's automation button draws volume, pan or "
+             "Tab switches editor and mixer. In Advanced mode, a track's automation button draws volume, pan or "
              "any effect's knob over time: the demo's Keys fade in for the chorus.",
              lambda w: _tab_rect(w, w.mixer) or w.section_switch,
              lambda w: (w._expand_bottom(), w.tabs.setCurrentWidget(w.mixer))),

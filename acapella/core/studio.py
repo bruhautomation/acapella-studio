@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..audio import devices as dv
 from ..audio import realtime as rt
 from ..audio.engine import EngineError, TransportState
 from ..dsp.render import RenderRequest, RenderResult, Renderer
@@ -738,6 +739,14 @@ class Studio(AudioSetupMixin, RecordingMixin, MidiPluginMixin, EditingMixin, Cli
         if getattr(track, "use_default_input", True):
             return max(0, int(self.project.settings.default_input_channel))
         return max(0, int(track.input_channel))
+
+    def input_choices(self, every: bool = False) -> int:
+        """How many inputs a track can choose between on the microphone or interface in use: 1 for a
+        single microphone or none open. ``every`` counts its raw channels instead."""
+        device = getattr(self.engine, "_input_device", None)
+        if device is None:
+            return 1
+        return max(1, int(device.max_input_channels)) if every else dv.separate_inputs(device)
 
     def set_default_input(self, channel: int) -> None:
         """The input every part records from unless broken out to its own.
