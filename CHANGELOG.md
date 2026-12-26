@@ -21,6 +21,10 @@ count-in still clicks.
 **Only what applies.** Beatbox tools show only on vocal percussion tracks, a track's input box only when your
 interface has more than one input, and the Glide, Slide, Press and Lift lanes only for instruments.
 
+**The demo song sounds like singing.** *Harmony Road*, the song the lessons use, has new voices that sing the
+words, a new hand-written four-part harmony, and vocal percussion that builds from the verse to the chorus.
+If you opened the demo before, your old copy is kept, and File > Open demo song now opens the new one.
+
 ## 0.3.0 (2026-12-21)
 
 **A simpler song library.** File > Song library now holds 25 very simple songs, every one in four-part

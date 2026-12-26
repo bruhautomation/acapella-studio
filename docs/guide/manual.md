@@ -201,9 +201,9 @@ finished ones get a tick. **Help > Quick tour** is the one-minute version, and
 
 ### Try it without recording anything
 
-**File > Open demo song** opens *Harmony Road*, a short original song built from
-code the first time (about half a minute): five sung voices and vocal percussion,
-three lead takes comped with a punch-in, a doubled lead, reverb and echo sends and
+**File > Open demo song** opens *Harmony Road*, a short original song, put
+together the first time you open it (a few seconds): five voices singing the
+words (synthetic voices, so nobody's recording) and vocal percussion, three lead takes comped with a punch-in, a doubled lead, reverb and echo sends and
 automation. Select a track, press **Ctrl+T** (Tune this section), and listen.
 
 ### First run with your own score, in order:

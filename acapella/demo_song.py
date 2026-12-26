@@ -1,13 +1,12 @@
-"""Acapella Studio's demo song: "Harmony Road", an original song built from code, so it always opens.
+"""Acapella Studio's demo song: "Harmony Road", an original song that always opens.
 
-Everything in it is made here, from scratch, with what Acapella Studio already has -- nothing copyrighted, no
-plug-ins but the built-in ones, no AI voice needed:
+Everything in it belongs to the app -- nothing copyrighted, no plug-ins but the built-in ones, no AI engine
+needed:
 
-- the melody and the words are original (written below, bar by bar);
-- the theory arranger (``compose/theory``) writes the other parts: a five-voice pop a cappella
-  arrangement over Intro / Verse / Chorus, with a vocal percussion groove;
-- the voices are sung by a small formant synth (a vowel per syllable, vibrato, breaths between phrases),
-  so every track has real audio to edit, tune, align and comp.
+- the melody, the words and the four-part harmony are original (written below, bar by bar);
+- the voices sing the words. They are recordings kept in ``demo_audio``, made by ``tools/sing_demo.py`` from
+  the notes below: **change the notes and that tool has to be run again**;
+- the vocal percussion is painted patterns.
 
 Then it uses every feature the tutorial points at: three lead takes rated and comped, a punch-in take, a
 doubled lead (ADT), breaths found and turned down, a reverb and a delay return with sends, an instrument
@@ -25,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 #: Bumped whenever the song changes, so an old build is made again.
-VERSION = 2
+VERSION = 3
 TITLE = "Harmony Road"
 SR = 48000
 BPM = 92.0
@@ -66,6 +65,47 @@ MELODY_BARS: dict[int, list[tuple[float, float, int, str]]] = {
 BARS = 20
 #: The punch-in: bars 17-18 sung again ("hold the line..."), the way Record does with punch on.
 PUNCH_BARS = (17, 19)
+#: Seconds recorded before the punch-in point.
+PUNCH_LEAD_IN = 0.25
+#: The sung recordings, made by tools/sing_demo.py.
+AUDIO_DIR = Path(__file__).resolve().parent / "demo_audio"
+
+#: The harmony, written by hand: one chord per row, as (High harmony, Mid harmony, Low harmony, Bass) under the tune.
+#: Intro and Verse are held chords, (beats, chord), one bar per line, sung "oo" over a "doo" bass.
+PAD_BARS: dict[int, list[tuple[float, tuple[int, int, int, int]]]] = {
+    1: [(2, (62, 57, 54, 50)), (2, (64, 61, 57, 42))],                # D       F#m7
+    2: [(3, (67, 62, 59, 43)), (1, (66, 62, 57, 42))],                # G       D/F#
+    3: [(2, (62, 59, 55, 40)), (1, (62, 57, 54, 42)), (1, (61, 57, 52, 45))],     # Em7  D/F#  A
+    4: [(3, (62, 57, 54, 38))],                                       # D
+    5: [(2, (57, 54, 50, 38)), (2, (59, 54, 50, 47))],                # D       Bm
+    6: [(2, (59, 55, 50, 43)), (2, (57, 54, 50, 42))],                # G       D/F#
+    7: [(2, (59, 54, 50, 47)), (2, (62, 57, 54, 50))],                # Bm      D
+    8: [(2, (62, 59, 55, 43)), (2, (61, 57, 52, 45))],                # G       A
+    9: [(2, (62, 57, 54, 50)), (2, (62, 59, 54, 47))],                # D       Bm
+    10: [(2, (62, 59, 55, 43)), (2, (66, 62, 57, 42))],               # G       D/F#
+    11: [(2, (67, 62, 59, 43)), (2, (64, 59, 55, 40))],               # G       Em7
+    12: [(2, (62, 57, 52, 45)), (2, (64, 61, 57, 45))],               # Asus4   A, lifting into the chorus
+}
+#: The Chorus: everyone sings the words, in the tune's own rhythm, one chord per syllable of ``MELODY_BARS``.
+CHORUS_CHORDS: dict[int, list[tuple[int, int, int, int]]] = {
+    13: [(66, 62, 57, 50), (67, 62, 59, 50), (71, 66, 62, 47)],
+    14: [(67, 62, 59, 43), (66, 62, 57, 43), (67, 62, 59, 43), (69, 64, 57, 45), (69, 66, 57, 50)],
+    15: [(73, 69, 64, 45), (71, 66, 62, 47), (69, 66, 61, 42), (66, 62, 59, 42), (66, 61, 57, 42)],
+    16: [(67, 62, 59, 43), (64, 61, 57, 45), (62, 57, 54, 50)],
+    17: [(66, 62, 57, 50), (67, 62, 59, 50), (71, 66, 62, 47)],
+    18: [(67, 62, 59, 43), (66, 62, 57, 43), (67, 62, 59, 43), (69, 64, 57, 45), (66, 62, 59, 47)],
+    19: [(73, 69, 64, 45), (71, 66, 62, 47), (69, 66, 61, 42), (67, 62, 59, 43)],
+    20: [(67, 62, 59, 43), (66, 62, 57, 43), (69, 61, 55, 45), (66, 57, 54, 38)],     # the high part tops the end
+}
+#: Vocal percussion: (pattern, first bar, bars, hits as (sound, beat, how hard)). None in the Intro, a light beat
+#: under the Verse, the full one in the Chorus, and a last hit to end on.
+GROOVES = (
+    ("Verse beat", 5, 8, (("kick", 0, .8), ("hat", 1, .35), ("snare", 2, .55), ("kick", 2.5, .45), ("hat", 3, .35))),
+    ("Chorus beat", 13, 7, (("kick", 0, .95), ("hat", .5, .35), ("snare", 1, .7), ("hat", 1.5, .35), ("kick", 2, .8),
+                            ("kick", 2.5, .6), ("snare", 3, .7), ("hat", 3.5, .35))),
+    ("Ending", 20, 1, (("kick", 0, .9), ("snare", 1, .7), ("kick", 2, .9))),
+)
+HARMONY_NAMES = ("High harmony", "Mid harmony", "Low harmony", "Bass")
 
 
 def beat_of_bar(bar: int) -> float:
@@ -83,93 +123,47 @@ def melody_notes():
     return out
 
 
-# ------------------------------------------------------------------------------------------ the voice synth
-#: Vowel formants (Hz, relative gain), a rough adult voice.
-VOWELS = {
-    "a": ((730, 1.0), (1090, 0.5), (2440, 0.22)),
-    "e": ((530, 1.0), (1840, 0.45), (2480, 0.2)),
-    "i": ((300, 1.0), (2200, 0.35), (2950, 0.18)),
-    "o": ((520, 1.0), (920, 0.5), (2500, 0.15)),
-    "u": ((330, 1.0), (870, 0.35), (2250, 0.12)),
-    "m": ((260, 1.0), (1000, 0.08), (2200, 0.04)),
-}
+def harmony_notes(voice: int):
+    """The written part of ``HARMONY_NAMES[voice]``: "oo" chords (a "doo" pulse in the bass), then the words."""
+    from .core.model import Note
+
+    bass = voice == len(HARMONY_NAMES) - 1
+    out = []
+    for bar, chords in PAD_BARS.items():
+        at = beat_of_bar(bar)
+        for length, chord in chords:
+            pitch = chord[voice]
+            if bass and bar > 4 and length == 2:                      # doo -- doo, a pulse under the verse
+                out += [Note(at, at + 1.5, pitch, 88, "doo"), Note(at + 1.5, at + 2, pitch, 76, "doo")]
+            elif out and not bass and out[-1].pitch == pitch and out[-1].end_beat == at and (bar - 1) % 4:
+                out[-1].end_beat = at + length                        # a common tone is held, not sung again
+            else:
+                out.append(Note(at, at + length, pitch, 80, "doo" if bass else "oo"))
+            at += length
+        if bar in (8, 12):                                            # room to breathe before the next phrase
+            if out[-1].end_beat - out[-1].start_beat > 0.5:
+                out[-1].end_beat -= 0.5
+            else:
+                out.pop()
+    for bar, chords in CHORUS_CHORDS.items():
+        for (at, length, _pitch, syl), chord in zip(MELODY_BARS[bar], chords, strict=True):
+            start = beat_of_bar(bar) + at
+            out.append(Note(start, start + length, chord[voice], 92, syl))
+    return out
 
 
-def vowel_of(syllable: str) -> str:
-    s = (syllable or "").lower()
-    if s in ("oo", "ooh", "doo", "du"):
-        return "u"
-    if s in ("mm", "hm", "n", "dn"):
-        return "m"
-    for ch in s:
-        if ch in "aeiou":
-            return {"y": "i"}.get(ch, ch)
-        if ch == "y":
-            return "i"
-    return "a"
+# ------------------------------------------------------------------------------------------ the voices
+def recording(name: str, *, seed: int = 0) -> np.ndarray:
+    """One of the sung recordings, at the song's sample rate, with the faint noise floor any microphone hears
+    (which is what breaths are measured against)."""
+    import soundfile as sf
+    from scipy.signal import lfilter, resample_poly
 
-
-def _bandpass(x: np.ndarray, centre: float, q: float, sr: int) -> np.ndarray:
-    from scipy.signal import butter, sosfilt
-
-    bw = centre / q
-    sos = butter(2, [max(30.0, centre - bw), min(sr / 2 - 100, centre + bw)], btype="band", fs=sr, output="sos")
-    return sosfilt(sos, x)
-
-
-def sing(notes, tempo_map, seconds: float, *, sr: int = SR, seed: int = 0, drift_cents: float = 0.0,
-         timing_ms: float = 0.0, breaths: bool = True, level: float = 0.35) -> np.ndarray:
-    """A sung line: each note a vowel (from its syllable) on a band-limited glottal pulse, with vibrato,
-    a little scoop into each note, and (``breaths``) a breath of filtered noise before each phrase."""
+    audio, sr = sf.read(str(AUDIO_DIR / f"{name}.ogg"), dtype="float64")
+    audio = resample_poly(audio, SR // sr, 1)
     rng = np.random.default_rng(seed)
-    n_total = int(seconds * sr)
-    out = np.zeros(n_total, dtype=np.float64)
-    notes = sorted(notes, key=lambda n: n.start_beat)
-    prev_end = -1e9
-    for k, note in enumerate(notes):
-        t0 = tempo_map.beat_to_time(note.start_beat) + rng.normal(0, timing_ms / 1000.0)
-        t1 = tempo_map.beat_to_time(note.end_beat) - 0.03
-        a, b = int(max(0, t0) * sr), int(min(seconds, t1) * sr)
-        if b - a < int(0.05 * sr):
-            continue
-        n = b - a
-        t = np.arange(n) / sr
-        hz = 440.0 * 2 ** ((note.pitch - 69 + drift_cents / 100.0 + rng.normal(0, 0.06)) / 12.0)
-        vib = 0.012 * np.clip(t / 0.35 - 0.4, 0, 1) * np.sin(2 * np.pi * (5.2 + rng.normal(0, 0.2)) * t)
-        scoop = -0.25 * np.exp(-t / 0.05)                               # semitones, into the note
-        f = hz * 2 ** ((scoop) / 12.0) * (1 + vib)
-        phase = 2 * np.pi * np.cumsum(f) / sr
-        src = np.zeros(n)
-        for h in range(1, 40):
-            if hz * h > 0.45 * sr:
-                break
-            src += np.sin(h * phase) / h ** 1.1
-        src += 0.01 * rng.standard_normal(n)
-        body = np.zeros(n)
-        for centre, gain in VOWELS[vowel_of(note.lyric)]:
-            body += gain * _bandpass(src, centre, 7.0, sr)
-        body /= np.max(np.abs(body)) + 1e-9
-        env = np.minimum(1.0, t / 0.04) * np.minimum(1.0, (t[-1] - t) / 0.06 + 1e-3)
-        loud = (note.velocity / 127.0) ** 0.7
-        out[a:b] += body * env * loud
-        # A breath before a phrase (a gap of more than half a beat before this note).
-        gap = t0 - prev_end
-        if breaths and gap > 0.4:
-            length = min(0.3, gap - 0.12)
-            ba = int((t0 - length - 0.04) * sr)
-            if ba > 0 and length > 0.12:
-                m = int(length * sr)
-                noise = _bandpass(rng.standard_normal(m), 1800.0, 1.5, sr)
-                noise /= np.max(np.abs(noise)) + 1e-9
-                shape = np.sin(np.pi * np.arange(m) / m) ** 2
-                out[ba:ba + m] += 0.22 * noise * shape
-        prev_end = tempo_map.beat_to_time(note.end_beat)
-    out *= level / (np.max(np.abs(out)) + 1e-9)
-    # The room: a faint noise floor, as any microphone hears (and what breaths are measured against).
-    from scipy.signal import lfilter
-
-    room = lfilter([1.0], [1.0, -0.95], rng.standard_normal(n_total)) * 10 ** (-66 / 20) * 0.3
-    return (out + room).astype(np.float32)
+    room = lfilter([1.0], [1.0, -0.95], rng.standard_normal(len(audio))) * 10 ** (-66 / 20) * 0.3
+    return (audio * 1.4 + room).astype(np.float32)
 
 
 # ------------------------------------------------------------------------------------------ the build
@@ -199,12 +193,21 @@ def _add_clip(studio, track, take, start_beat: float = 0.0, **kw):
     return clip
 
 
+def _held(notes):
+    """The chords the voices sing, held as a pad would: a repeated note is one long one."""
+    out = []
+    for note in notes:
+        if out and out[-1].pitch == note.pitch and out[-1].end_beat == note.start_beat:
+            out[-1].end_beat = note.end_beat
+        else:
+            out.append(note)
+    return out
+
+
 def build(folder: Path, progress=None) -> Path:
     """Make the demo song in ``folder`` (a new .acapproj folder). ``progress(fraction, text)`` is told how far
     it has got. Returns the project folder."""
-    from .compose import arranger as A
-    from .compose.theory import engine as EN
-    from .core.model import AutomationPoint, Marker, Note, PartRole, ScorePart, Section, new_id
+    from .core.model import DrumHit, Marker, Note, PartRole, Section, new_id
     from .core.session import Session
     from .core.studio import Studio
 
@@ -229,28 +232,30 @@ def build(folder: Path, progress=None) -> Path:
                                     color=("#3c4557", "#3f5a6e", "#5b4a7a")[i])
                             for i, (name, first, bars) in enumerate(SECTIONS)]
         melody = melody_notes()
-        song_s = tm.beat_to_time(beat_of_bar(BARS + 1)) + 1.0
 
-        # -- the arrangement: five voices, pop, with vocal percussion
-        step(0.08, "Arranging the harmony")
-        spec = A.Spec.for_style("pop")
-        spec.voices, spec.complexity, spec.perc, spec.syllables = 5, "medium", True, "oo/ah"
-        song = A.Song(melody, tm, KEY[0], KEY[1], [(s.name, s.start_beat, s.end_beat) for s in project.sections],
-                      TITLE)
-        result = EN.arrange(song, spec)
-        arr = result.arrangement
-
+        # -- the written parts: the tune, four harmony voices, and vocal percussion that grows with the song
+        step(0.08, "Writing the harmony")
         lead = studio.add_track("Lead", PartRole.LEAD)
-        part = project.score.part_by_id(lead.part_id)
-        part.notes = [Note(n.start_beat, n.end_beat, n.pitch, n.velocity, n.lyric) for n in melody]
-        made = A.apply_arrangement(studio, arr, song)
-        harmony_tracks = [project.track_by_id(t) for t in made if project.track_by_id(t).kind == "voice"]
+        project.score.part_by_id(lead.part_id).notes = melody
+        harmony_tracks = []
+        for i, (name, role) in enumerate(zip(HARMONY_NAMES, (PartRole.ALTO, PartRole.TENOR, PartRole.BARITONE,
+                                                            PartRole.BASS), strict=True)):
+            track = studio.add_track(name, role)
+            project.score.part_by_id(track.part_id).notes = harmony_notes(i)
+            harmony_tracks.append(track)
+        studio.session.commit("score")
+        beat = studio.add_beat_track("Vocal percussion")
+        for name, first, bars, hits in GROOVES:
+            pattern = studio.create_pattern(name, 1)
+            pattern.hits = [DrumHit(beat=at, lane=lane, velocity=vel) for lane, at, vel in hits]
+            studio.session.commit("patterns")
+            studio.paint_pattern(beat.id, pattern.id, beat_of_bar(first), bars * BAR)
 
         # -- the lead: three takes (rated, one flagged), comped: Intro + Verse from take 2, Chorus from take 3
         step(0.2, "Singing the lead takes")
         takes = []
-        for i, (drift, ms, stars) in enumerate(((-18.0, 28.0, 2), (-4.0, 12.0, 4), (6.0, 16.0, 3))):
-            audio = sing(melody, tm, song_s, seed=11 + i, drift_cents=drift, timing_ms=ms)
+        for i, stars in enumerate((2, 4, 3)):                # the first is a little flat, and loose
+            audio = recording(f"lead-{i + 1}", seed=11 + i)
             takes.append(_write_take(studio, lead, audio, f"Lead {i + 1}", rating=stars, flagged=(i == 1)))
         _add_clip(studio, lead, takes[1])               # the best take (4 stars) plays...
         studio.session.commit("takes")
@@ -263,15 +268,8 @@ def build(folder: Path, progress=None) -> Path:
         p0, p1 = beat_of_bar(PUNCH_BARS[0]), beat_of_bar(PUNCH_BARS[1])
         studio.set_punch_range(p0, p1, enabled=False)
         start_s = tm.beat_to_time(p0)
-        lead_in = 0.25                                     # seconds of handle before punch-in
-        shift = lead_in * BPM / 60.0                       # the same, in beats (one tempo)
-        local = type(tm)()
-        local.events[0].bpm = BPM
-        phrase = [Note(n.start_beat - p0 + shift, n.end_beat - p0 + shift, n.pitch, n.velocity, n.lyric)
-                  for n in melody if p0 - 1e-6 <= n.start_beat < p1]
-        audio = sing(phrase, local, (p1 - p0) * 60.0 / BPM + lead_in + 0.4, seed=29, timing_ms=8.0,
-                     breaths=False)
-        punch_start = tm.time_to_beat(max(0.0, start_s - lead_in))
+        audio = recording("lead-punch-in", seed=29)
+        punch_start = tm.time_to_beat(max(0.0, start_s - PUNCH_LEAD_IN))
         punch = _write_take(studio, lead, audio, "Lead punch-in (bars 17-18)", start_beat=punch_start, rating=5)
         studio.session.commit("takes")
         studio.comp_take(lead.id, punch.id, p0, p1)
@@ -280,8 +278,7 @@ def build(folder: Path, progress=None) -> Path:
         # -- the harmony voices, sung from their notes (one take each)
         step(0.42, "Singing the harmony")
         for i, track in enumerate(harmony_tracks):
-            notes = project.score.part_by_id(track.part_id).notes
-            audio = sing(notes, tm, song_s, seed=40 + i, drift_cents=0.0, timing_ms=10.0, level=0.3)
+            audio = recording(track.name.lower().replace(" ", "-"), seed=40 + i)
             take = _write_take(studio, track, audio, f"{track.name} 1", rating=3)
             _add_clip(studio, track, take)
         for track in project.tracks:
@@ -293,19 +290,11 @@ def build(folder: Path, progress=None) -> Path:
         step(0.55, "Adding the keys")
         keys = studio.add_instrument_track("Keys", preset="pad")
         kpart = project.score.part_by_id(keys.part_id)
-        from .compose.theory import chords as CH
-
-        knotes = []
-        for chord in result.progression.chords:           # each chord's own tones, voiced around middle C
-            root, pcs = CH.tones(chord.label, result.tonic)
-            bass = 48 + (root - 48) % 12                    # the root, C3..B3
-            knotes.append(Note(chord.start, chord.end, bass - 12 if bass > 52 else bass, 64))
-            for pc in pcs[:4]:
-                knotes.append(Note(chord.start, chord.end, 60 + (pc - 60) % 12 - (12 if (pc - 60) % 12 > 7 else 0),
-                                   60))
+        knotes = [Note(n.start_beat, n.end_beat, n.pitch, 60)
+                  for i in range(len(HARMONY_NAMES)) for n in _held(harmony_notes(i))]
         kpart.notes = sorted(knotes, key=lambda n: (n.start_beat, n.pitch))
         studio.session.commit("score")
-        keys.gain_db = -9.0
+        keys.gain_db = -16.0                                # a cushion under the voices, not a sixth one
         studio.add_automation_point(keys.id, "volume", 0.0, -24.0)
         studio.add_automation_point(keys.id, "volume", chorus.start_beat - BAR, -24.0)
         studio.add_automation_point(keys.id, "volume", chorus.start_beat, 0.0)
@@ -319,7 +308,7 @@ def build(folder: Path, progress=None) -> Path:
         studio.set_send(lead.id, delay.id, level_db=-18.0)
         for track in harmony_tracks:
             studio.set_send(track.id, reverb.id, level_db=-14.0)
-            track.gain_db = -4.0
+            track.gain_db = -5.0
         studio.add_automation_point(lead.id, f"send:{delay.id}", chorus.start_beat - 0.01, -40.0)
         studio.add_automation_point(lead.id, f"send:{delay.id}", chorus.start_beat, -18.0)
         lead.pan, harmony_tracks[0].pan, harmony_tracks[-2].pan = 0.0, -0.35, 0.35

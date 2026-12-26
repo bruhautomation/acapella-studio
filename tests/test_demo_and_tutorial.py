@@ -1,6 +1,6 @@
 """The demo song (Harmony Road: built from code, every feature in it) and the tutorial that walks it.
 
-The demo is built once for the module (about half a minute: it sings eight takes and doubles the lead).
+The demo is built once for the module (about a quarter of a minute: eight takes and a doubled lead).
 """
 from __future__ import annotations
 
@@ -52,6 +52,47 @@ def test_the_melody_is_whole_and_in_key():
     assert all(n.pitch % 12 in d_major for n in notes)
     assert all(a.end_beat <= b.start_beat + 1e-9 for a, b in zip(notes, notes[1:]))   # one line, no overlaps
     assert notes[-1].pitch % 12 == 2                                                  # ends home, on D
+
+
+def test_the_harmony_is_four_whole_parts_that_never_clash_or_cross():
+    parts = [demo_song.harmony_notes(i) for i in range(len(demo_song.HARMONY_NAMES))]
+    for notes in parts:
+        assert all(n.end_beat > n.start_beat and n.lyric for n in notes)
+        assert all(a.end_beat <= b.start_beat + 1e-9 for a, b in zip(notes, notes[1:]))
+        assert notes[-1].end_beat == demo_song.BARS * demo_song.BAR
+        words = [(n.start_beat, n.lyric) for n in notes if n.start_beat >= 48.0]
+        assert words == [(n.start_beat, n.lyric) for n in demo_song.melody_notes() if n.start_beat >= 48.0]
+    chords = [c for bars in demo_song.PAD_BARS.values() for _length, c in bars]
+    chords += [c for bars in demo_song.CHORUS_CHORDS.values() for c in bars]
+    for chord in chords:
+        assert list(chord) == sorted(chord, reverse=True), chord                       # high above mid above low
+        assert min(a - b for a, b in zip(chord, chord[1:])) >= 3, chord                # no seconds side by side
+        assert all(p % 12 in {2, 4, 6, 7, 9, 11, 1} for p in chord)
+
+
+@pytest.mark.parametrize("name, part, cents", [
+    ("lead-2", None, 35), ("lead-3", None, 35), ("high-harmony", 0, 15), ("mid-harmony", 1, 15),
+    ("low-harmony", 2, 15), ("bass", 3, 15), ("lead-1", None, 55)])
+def test_the_recordings_sing_the_written_notes(name, part, cents):
+    """The voices are recordings of the notes in demo_song.py: change the notes and tools/sing_demo.py has to be
+    run again. Every note is there, about as loud as the others, and in tune (Lead 1 is meant to be flat).
+    ``cents`` leaves room for the lead's vibrato: a note spends most of its time at either end of the swing."""
+    audio = demo_song.recording(name)
+    notes = demo_song.melody_notes() if part is None else demo_song.harmony_notes(part)
+    levels = []
+    for note in notes:
+        beat = 60.0 / demo_song.BPM
+        a, b = note.start_beat * beat, note.end_beat * beat
+        x = audio[int((a + (b - a) * 0.2) * demo_song.SR):int((a + (b - a) * 0.75) * demo_song.SR)].astype(float)
+        levels.append(20 * np.log10(np.std(x) + 1e-9))
+        # The harmonics of the written note against those of its neighbours, a quarter tone either way.
+        size = 1 << 18
+        power = np.abs(np.fft.rfft(x * np.hanning(len(x)), size)) ** 2
+        offsets = np.arange(-60, 61, 3)
+        hz = 440 * 2 ** ((note.pitch + offsets / 100 - 69) / 12)
+        score = sum(np.sqrt(power[np.rint(hz * h * size / demo_song.SR).astype(int)]) for h in range(1, 7))
+        assert abs(offsets[int(np.argmax(score))]) <= cents, (name, note)
+    assert max(levels) - min(levels) < 12, name
 
 
 def test_the_demo_has_every_feature(demo):
