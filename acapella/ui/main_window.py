@@ -95,6 +95,7 @@ ACTION_TIPS = {
     "Reset &hints": "Show the first-use hints again, each the next time you reach its feature",
     "&Keyboard shortcuts": "Every command and its key, in one list -- and where to change them "
                            "(or switch to FL Studio or Ableton Live keys)",
+    "Keyboard &map": "A picture of your keyboard with what every key does, and the keys that play notes in blue",
     "&Find a command...": "Type a few letters of anything you want to do, then press Enter (Ctrl+K)",
     "&Glossary": "What the words mean -- take, comp, punch in, bus, LUFS and the rest -- in plain English, "
                  "with a search box",
@@ -999,6 +1000,7 @@ class MainWindow(QMainWindow):
         #: Command name ("Transport > Play / pause") -> (action, menu, Acapella Studio's key).
         #: Keyboard schemes and the user's own keys are applied over these.
         self._commands: dict[str, tuple] = {}
+        self._keyboard_map = None               # made the first time it is opened
 
         file_menu = bar.addMenu("&File")
         self._action(file_menu, "&New song", "Ctrl+N", self._new_project)
@@ -1211,6 +1213,7 @@ class MainWindow(QMainWindow):
         help_menu.addSeparator()
         # Where people look for them: the sheet of every key (and where to change them), and Ctrl+K.
         self._action(help_menu, "&Keyboard shortcuts", "Ctrl+/", self._edit_shortcuts)
+        self._action(help_menu, "Keyboard &map", "F3", self._toggle_keyboard_map)
         self._action(help_menu, "Reset &hints", "", self._reset_hints)
         self._action(help_menu, "&Find a command...", "", self._command_palette)
         self._action(help_menu, "&Glossary", "", self._show_glossary)
@@ -1311,6 +1314,23 @@ class MainWindow(QMainWindow):
             self._describe(menu, action, text)
             self._note_shortcut(menu, action, text)
         self._warn_about_duplicate_shortcuts()
+        if self._keyboard_map is not None:
+            self._keyboard_map.refresh()
+
+    def _toggle_keyboard_map(self) -> None:
+        """The picture of the keyboard (ui/keyboard_map.py), beside the studio until closed."""
+        from .keyboard_map import KeyboardMap
+
+        if self._keyboard_map is None:
+            keys = self.transport.computer_keys
+            self._keyboard_map = keys.map_window = KeyboardMap(self._commands, keys, self._edit_shortcuts, self)
+        shown = self._keyboard_map
+        if shown.isVisible():
+            shown.close()
+        else:
+            shown.show()
+            shown.raise_()
+            shown.activateWindow()
 
     def _edit_shortcuts(self) -> None:
         from . import shortcuts
@@ -1375,6 +1395,7 @@ class MainWindow(QMainWindow):
         self.transport.punchToggled.connect(self._set_punch)
         self.transport.sectionChanged.connect(self._section_selected)
         self.transport.songRequested.connect(self._song_settings)
+        self.transport.mapRequested.connect(self._toggle_keyboard_map)
         self.transport.modeChanged.connect(lambda _mode: self._refresh_light())
         self.transport.tourRequested.connect(self.show_tour)
         # First-use hints: a small bubble the first time each main feature is reached (ui/hints.py).

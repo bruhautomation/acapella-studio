@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -73,7 +73,12 @@ class ComputerKeysButton(QPushButton):
     TIP = ("Play the selected instrument track from the computer keyboard (Ctrl+Shift+M).\n"
            "A S D F G H J K L ; '  white keys    W E T Y U O P  black keys\n"
            "Z / X  octave down / up    C / V  softer / harder\n"
-           "While it is on those keys play notes instead of their usual shortcuts.")
+           "While it is on those keys play notes instead of their usual shortcuts.\n"
+           "Right-click for a map of the whole keyboard (F3).")
+
+    #: On or off, another octave or loudness, a note started or stopped (the keyboard map shows them).
+    changed = Signal()
+    mapRequested = Signal()
 
     def __init__(self, studio, parent: QWidget | None = None) -> None:
         from PySide6.QtCore import QSize
@@ -96,6 +101,10 @@ class ComputerKeysButton(QPushButton):
         self.setMinimumWidth(self.sizeHint().width())   # the widest it shows: no jumping
         self.setText("Keys")
         self.toggled.connect(self._toggled)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(lambda _pos: self.mapRequested.emit())
+        #: The keyboard map, once open: the keys play while it is in front too.
+        self.map_window: QWidget | None = None
         self._filtering = False
         self._shortcut = None
         self._said_no_track = False
@@ -132,6 +141,7 @@ class ComputerKeysButton(QPushButton):
         from ..core.computer_keys import note_name
 
         self.setText(f"{note_name(self.keys.base)} · {self.keys.velocity}" if self.isChecked() else "Keys")
+        self.changed.emit()
 
     def _say(self, text: str) -> None:
         try:
@@ -141,6 +151,7 @@ class ComputerKeysButton(QPushButton):
 
     def _all_off(self) -> None:
         self.keys.release_all()
+        self.changed.emit()
         try:
             self.studio.keyboard_all_off()
         except Exception:  # noqa: BLE001
@@ -176,7 +187,7 @@ class ComputerKeysButton(QPushButton):
         name = self._key_name(event)
         if name not in ALL_KEYS:
             return ""
-        if QApplication.activeWindow() is not self.window():
+        if QApplication.activeWindow() not in (self.window(), self.map_window or self.window()):
             return ""                                  # a dialog or another window is in front
         focus = QApplication.focusWidget()
         if isinstance(focus, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)):
@@ -223,6 +234,7 @@ class ComputerKeysButton(QPushButton):
                 self._said_no_track = True
             elif not why:
                 self._said_no_track = False
+            self.changed.emit()
         else:
             self._show()
 
@@ -230,6 +242,7 @@ class ComputerKeysButton(QPushButton):
         pitch = self.keys.release(name)
         if pitch is not None:
             self.studio.keyboard_note(pitch, 0, on=False)
+            self.changed.emit()
 
 
 class MidiPanel(QWidget):
