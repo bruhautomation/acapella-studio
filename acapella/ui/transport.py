@@ -71,6 +71,7 @@ class TransportBar(QFrame):
     punchToggled = Signal(bool)
     sectionChanged = Signal(str)
     songRequested = Signal()
+    mapRequested = Signal()                 # the keyboard map, opened or closed
     #: "song" or "loop" -- what Play does, FL Studio's song/pattern switch.
     modeChanged = Signal(str)
     #: The "?" button: show the guided tour.
@@ -302,6 +303,9 @@ class TransportBar(QFrame):
                 a.triggered.connect(lambda _=False, index=i: self.rec_mode.setCurrentIndex(index))
         if "KEYS" in hidden:
             check("Play notes from the computer keyboard   (Ctrl+Shift+M)", self.computer_keys)
+            shown = menu.addAction("Keyboard map   (F3)")
+            shown.setToolTip(self.keyboard_map.toolTip())
+            shown.triggered.connect(lambda _=False: self.mapRequested.emit())
         if "INPUT" in hidden:
             check("Monitor the input", self.monitor)
         if "GUIDE" in hidden and self.guide_button.menu() is not None:
@@ -795,7 +799,17 @@ class TransportBar(QFrame):
         line.addSpacing(4)
         self.computer_keys = ComputerKeysButton(self.studio)
         line.addWidget(self.computer_keys)
-        self._groups["KEYS"] = [self.midi_light, self.computer_keys]   # yields in a narrow window
+        self.keyboard_map = QPushButton("Map")
+        self.keyboard_map.setProperty("role", "compact")
+        self.keyboard_map.setFixedHeight(theme.HEIGHT_S)
+        self.keyboard_map.setToolTip("Keyboard map: see what every key does, and which keys play notes (F3)")
+        self.keyboard_map.setAccessibleName("Keyboard map")
+        self.keyboard_map.clicked.connect(lambda _=False: self.mapRequested.emit())
+        self.computer_keys.mapRequested.connect(self.mapRequested)
+        line.addSpacing(2)
+        line.addWidget(self.keyboard_map)
+        # Together, in a narrow window these yield.
+        self._groups["KEYS"] = [self.midi_light, self.computer_keys, self.keyboard_map]
         holder.addLayout(line)
         self.mode_hint = QLabel("")
         self.mode_hint.setProperty("role", "caption")

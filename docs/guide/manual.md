@@ -1318,6 +1318,18 @@ step**: Ctrl+Z takes it back.
 | Ctrl+Shift+1 | bar 1 starts at the playhead |
 | Ctrl+Alt+M | the mixer |
 
+### The keyboard map
+
+Press **Map** beside **Keys** in the transport (or right-click **Keys**, or press **F3**) for a picture of
+your keyboard with what every key does written on it.
+- **Blue keys play notes** while **Keys** is on, and show which note. Turn Keys on from the map with
+  **Play notes with the blue keys**: they light up, and you can play with the map open.
+- The other colours are the kinds of command; the legend at the bottom names them. A small word at the
+  foot of a key (Timeline, Notes, Pitch) means it works only there.
+- Hold **Ctrl**, **Shift** or **Alt**, or click them at the top, to see what the keys do with those held.
+- Point at a key, or press it, to read everything it does. Shortcuts do not run while the map is in front.
+- The map shows your own keys and scheme. **Change keys...** opens the list to change them.
+
 ### Your own keys, or FL Studio's or Ableton's
 
 **Edit > Keyboard shortcuts...** lists every menu command with its key.
