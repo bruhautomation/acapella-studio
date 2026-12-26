@@ -54,7 +54,7 @@ Documents\Strata and copies %APPDATA%\Strata (acapella/core/prefs.py).
 2. Merge that to `main`. **Merging publishes the release:** `.github/workflows/release.yml` builds the Windows
    installer and the Mac disk image, checks that both apps start, and publishes them with `SHA256SUMS.txt` and
    the changelog section as the notes. If a step fails, nothing is published: fix it, or press **Re-run failed
-   jobs** on the run (GitHub sometimes has no Mac free).
+   jobs** on the run. When GitHub has no Mac free, `release-retry.yml` tries again by itself, up to 8 times.
 
 Merges that leave the version alone release nothing. To try a build first, run the workflow on another branch
 (**Actions > Release > Run workflow**): it builds and tests both installers without publishing.

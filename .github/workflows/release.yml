@@ -2,7 +2,7 @@
 # published release yet, this builds the Windows installer and the Mac disk image, checks that both apps
 # start, and publishes them as v<version> with SHA256SUMS.txt and that version's section of CHANGELOG.md.
 # The in-app updater (acapella/core/updates.py) then offers it. If anything fails, nothing is published:
-# fix it, or use "Re-run failed jobs" (GitHub sometimes has no Mac free).
+# fix it, or use "Re-run failed jobs". When GitHub has no Mac free, release-retry.yml tries again by itself.
 #
 # On any other branch, Actions > Release > Run workflow builds and tests the installers without publishing.
 #
