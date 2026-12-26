@@ -67,7 +67,8 @@ def build_app(console: bool) -> Path:
     # The ai/ engine (PyTorch and the voice models, about 12 GB) is not bundled. Record where this source
     # tree's copy is, so the app installed on this machine finds it (core/from_recording.py ai_candidates);
     # on any other machine that path is simply not there and the app offers Locate the AI engine.
-    if (ROOT / "ai" / "core").is_dir():
+    # Not in GitHub's builds: installing one must not replace the location a local build recorded.
+    if (ROOT / "ai" / "core").is_dir() and not os.environ.get("GITHUB_ACTIONS"):
         (app / "_internal" / "ai_location.txt").write_text(str(ROOT / "ai"), encoding="utf-8")
     print(f"App: {app} ({folder_size(app) / 2**20:.0f} MB)")
     return app
