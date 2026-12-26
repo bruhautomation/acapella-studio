@@ -37,6 +37,7 @@ installed package's `*.dist-info` folder).
 |---|---|
 | Icons in `acapella/ui/icons/` ([Lucide](https://lucide.dev)) | ISC, see `acapella/ui/icons/LICENSE-lucide.txt` |
 | Song library in `library/` | Public domain: see `library/manifest.json` and `library/LICENSES/` |
+| Demo song voices in `acapella/demo_audio/` | Original recordings made by `tools/sing_demo.py`. The voices are synthetic, from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and [WORLD](https://github.com/mmorise/World) (modified BSD); neither ships with the app |
 
 ## Optional AI engine (`ai/`)
 
