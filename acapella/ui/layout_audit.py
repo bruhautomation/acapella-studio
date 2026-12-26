@@ -76,6 +76,8 @@ def make(cls, win, folder: Path, midi: Path):
         return cls(studio, track.id, win)
     if name == "ShortcutsDialog":
         return cls(win.shortcut_defaults(), "Acapella Studio", {}, win)
+    if name == "KeyboardMap":
+        return cls(win._commands, win.transport.computer_keys, win._edit_shortcuts, win)
     if name == "AssistantSettingsDialog":
         return cls(studio.prefs, win)
     if name == "UpdateDialog":
