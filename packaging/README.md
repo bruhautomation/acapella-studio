@@ -42,7 +42,7 @@ The `ai\` engine (PyTorch and the voice models, about 12 GB: Arrange's melody, "
 music, AI voices, speaking to the assistant), which needs its own Python environment. The installed app
 looks for it in `ACAPELLA_AI_DIR`, the folder chosen with "Locate the AI engine..." (shown beside any
 "not installed" message, kept in preferences), `ai\` beside `AcapellaStudio.exe`, and the source tree the
-build was made from (`_internal\ai_location.txt`, written by `build_windows.py`).
+build was made from (`_internal\ai_location.txt`, written by `build_windows.py`, except on GitHub).
 It also leaves out the app's Python source (the Claude assistant's "read the app's code" tools find nothing
 in a packaged app). Songs are kept in Documents\Acapella Studio and settings in %APPDATA%\Acapella Studio,
 so neither is touched by installing, upgrading or uninstalling. The first run after the rename moves
@@ -50,11 +50,14 @@ Documents\Strata and copies %APPDATA%\Strata (acapella/core/prefs.py).
 
 ## Releasing on GitHub
 
-1. Add the new version's section to `CHANGELOG.md` and set `acapella/version.py`. Commit.
-2. `git tag v<version>` and push the tag. `.github/workflows/release.yml` builds the Windows installer
-   (and tries the Mac disk image) and puts them on a **draft** release with `SHA256SUMS.txt`.
-   Or build locally and attach `dist\installer\*` (installer and `SHA256SUMS.txt`) to a release by hand.
-3. Paste the changelog section into the release notes and publish.
+1. Add the new version's section to `CHANGELOG.md` and set `acapella/version.py`.
+2. Merge that to `main`. **Merging publishes the release:** `.github/workflows/release.yml` builds the Windows
+   installer and the Mac disk image, checks that both apps start, and publishes them with `SHA256SUMS.txt` and
+   the changelog section as the notes. If a step fails, nothing is published: fix it, or press **Re-run failed
+   jobs** on the run. When GitHub has no Mac free, `release-retry.yml` tries again by itself, up to 8 times.
+
+Merges that leave the version alone release nothing. To try a build first, run the workflow on another branch
+(**Actions > Release > Run workflow**): it builds and tests both installers without publishing.
 
 The app checks `https://api.github.com/repos/bruhautomation/acapella-studio/releases/latest` (once a day
 at most; Help > Check for updates... any time) and offers a newer version with its notes. "Update now"

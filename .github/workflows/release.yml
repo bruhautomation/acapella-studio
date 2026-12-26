@@ -1,9 +1,10 @@
-# Builds the installers when a version tag is pushed (git tag v0.2.0 && git push origin v0.2.0) and puts
-# them on a DRAFT GitHub release with SHA256SUMS.txt. Check the draft, paste the CHANGELOG section into its
-# notes, then publish it: the in-app updater (acapella/core/updates.py) only sees published releases.
+# Releases publish themselves. When a change on main sets a version (acapella/version.py) that has no
+# published release yet, this builds the Windows installer and the Mac disk image, checks that both apps
+# start, and publishes them as v<version> with SHA256SUMS.txt and that version's section of CHANGELOG.md.
+# The in-app updater (acapella/core/updates.py) then offers it. If anything fails, nothing is published:
+# fix it, or use "Re-run failed jobs". When GitHub has no Mac free, release-retry.yml tries again by itself.
 #
-# The Windows job is the same build as packaging/build_windows.py on Ben's PC. The macOS job has never
-# been run: expect to fix it on its first run (packaging/README.md, "macOS").
+# On any other branch, Actions > Release > Run workflow builds and tests the installers without publishing.
 #
 # The engine needs Steinberg's ASIO SDK headers, which may not be committed (engine/third_party/asiosdk is
 # ignored). The job downloads them from ASIO_SDK_URL: set it as a repository variable if Steinberg moves it.
@@ -11,17 +12,46 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
 
 env:
   ASIO_SDK_URL: ${{ vars.ASIO_SDK_URL || 'https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip' }}
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is this version still to be released?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP '__version__\s*=\s*"\K[^"]+' acapella/version.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # The list has published releases, and drafts only for a token that can write.
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name')
+          if [ "$GITHUB_REF" = refs/heads/main ] && grep -qxF "v$version" <<< "$published"; then
+            echo "v$version is already published: nothing to do."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            python3 packaging/release_notes.py
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
+    needs: check
+    if: ${{ needs.check.outputs.build == 'true' }}
     runs-on: windows-2022   # has Visual Studio 2022; windows-latest no longer does
     timeout-minutes: 90
     steps:
@@ -52,15 +82,28 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r packaging/requirements-build.txt
           python packaging/build_windows.py
+      - name: Install it and check the app starts
+        shell: pwsh
+        run: |
+          $setup = Get-Item dist/installer/AcapellaStudio-*-setup.exe
+          $dir = Join-Path $env:RUNNER_TEMP "installed"
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer failed: $($p.ExitCode)" }
+          $app = Start-Process (Join-Path $dir "AcapellaStudio.exe") -PassThru
+          Start-Sleep 45
+          if ($app.HasExited) { throw "The app closed by itself: $($app.ExitCode)" }
+          Write-Host "The installed app is still running after 45 s: OK"
+          Stop-Process -Id $app.Id -Force
       - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: dist/installer/*.exe
 
   macos:
+    needs: check
+    if: ${{ needs.check.outputs.build == 'true' }}
     runs-on: macos-15   # macos-14 runners are retired
     timeout-minutes: 90
-    continue-on-error: true   # untested: a failure here must not hold back the Windows release
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,30 +120,39 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r packaging/requirements-build.txt pillow
           python packaging/build_macos.py
+      - name: Check the packaged app starts
+        run: |
+          QT_QPA_PLATFORM=offscreen "dist/Acapella Studio.app/Contents/MacOS/AcapellaStudio" > smoke.log 2>&1 &
+          pid=$!; sleep 45
+          if kill -0 $pid 2>/dev/null; then echo "App still running after 45 s: OK"; kill $pid; else echo "App exited early"; cat smoke.log; exit 1; fi
       - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: dist/installer/*.dmg
 
   release:
-    needs: [windows, macos]
-    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    needs: [check, windows, macos]
+    if: ${{ github.ref == 'refs/heads/main' }}   # and only when both builds succeeded
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: out
           merge-multiple: true
-      - name: Checksums and draft release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
+          tag="v$VERSION"
+          python3 packaging/release_notes.py > notes.md
           cd out
-          sha256sum *.exe *.dmg 2>/dev/null > SHA256SUMS.txt || sha256sum *.exe > SHA256SUMS.txt
+          sha256sum "AcapellaStudio-$VERSION-setup.exe" "AcapellaStudio-$VERSION.dmg" > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          tag="${GITHUB_REF_NAME}"
-          case "$tag" in v*) ;; *) tag="v$(grep -oP '__version__\s*=\s*"\K[^"]+' ../acapella/version.py)" ;; esac
-          gh release create "$tag" --draft --title "Acapella Studio ${tag#v}" \
-            --notes "Paste this version's section of CHANGELOG.md here before publishing." \
-            --target "$GITHUB_SHA" ./*
+          # A draft left by an earlier try is filled in again. It is published only once every file is there.
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --draft --title "Acapella Studio $VERSION" --notes-file ../notes.md --target "$GITHUB_SHA"
+          gh release upload "$tag" "AcapellaStudio-$VERSION-setup.exe" "AcapellaStudio-$VERSION.dmg" SHA256SUMS.txt --clobber
+          gh release edit "$tag" --title "Acapella Studio $VERSION" --notes-file ../notes.md --target "$GITHUB_SHA" --draft=false --latest
