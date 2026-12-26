@@ -130,7 +130,8 @@ def test_simple_mode_puts_the_extras_away_and_advanced_brings_them_back(window, 
     window.resize(2600, 1000)                         # wide enough that nothing goes into More
     settle(qt_app)
     extras = (bar.song, bar.tap, bar.click_level, bar.count_in, bar.guide_button, bar.rec_mode)
-    basics = (bar.play, bar.record, bar.punch, bar.loop, bar.bpm, bar.key, bar.click, bar.monitor, bar.count_in_on)
+    basics = (bar.play, bar.record, bar.punch, bar.loop, bar.bpm, bar.key, bar.click, bar.monitor, bar.count_in_on,
+              bar.computer_keys, bar.keyboard_map)
     menus = {name: window._commands[name][1] for name in ADVANCED_COMMANDS}
 
     assert bar.simple_mode.isChecked() and not any(w.isVisible() for w in extras)

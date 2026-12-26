@@ -32,6 +32,7 @@ are in [../development.md](../development.md).
 - [Comping takes](#comping-takes)
 - [Instruments and MIDI](#instruments-and-midi)
 - [Automation](#automation)
+- [Simple and Advanced mode](#simple-and-advanced-mode)
 - [Tempo, time signature and key](#tempo-time-signature-and-key)
   - [Patterns: make them, then paint them into the song (as in FL Studio)](#patterns-make-them-then-paint-them-into-the-song-as-in-fl-studio)
 - [Beat Box](#beat-box)
@@ -233,9 +234,12 @@ you dead on the beat. The count-in is recorded along with the take, so nothing
 sung early is lost.
 
 **One input for everything.** In **Audio settings**, **Record from** sets the
-input every part uses — plug your mic into In 1 once and forget it. A part's
-header shows **Mic**; pick a specific input there only to break that part out
-(say, to record two singers at once on different inputs).
+input every part uses — plug your mic into In 1 once and forget it. With an
+interface that has separate sockets, a part's header shows **Mic**; pick a specific
+input there only to break that part out (say, to record two singers at once on
+different inputs). With a single microphone there is nothing to choose, so the box
+is not shown. If your interface is taken for a single microphone, right-click the
+track in Advanced mode and use **Record from**.
 
 If an armed part is set to an input your interface doesn't have — In 4 on a
 two-channel box — the take is captured from the highest input there is and the
@@ -472,7 +476,7 @@ than stranding them.
 **ASIO buffer size** belongs to the driver, not to this app. **Driver control
 panel...** opens Focusrite's own window, which is where it is set.
 
-Leave software **Monitor** off and use the Scarlett's *Direct Monitor* knob —
+Leave software **Monitor** off (it starts off) and use the Scarlett's *Direct Monitor* knob —
 hardware monitoring has no latency at all, so the round-trip figure only affects
 alignment, never what you hear while singing.
 
@@ -484,8 +488,26 @@ alignment, never what you hear while singing.
    want to start: click the ruler, or a section on the **Sections** page.
 2. Press **R** (or ●). Record arms the selected track for you, you are counted
    in, and the song plays while you sing. **Space** stops.
-3. Each section's progress shows as a status (Recorded, Comped, Tuned...) that
+3. To record just one part, **drag along the bar numbers** to choose it, then press
+   **Record this part**. See *Choosing a part of the song* below.
+4. Each section's progress shows as a status (Recorded, Comped, Tuned...) that
    the Sections page and the tools keep up to date.
+
+### Choosing a part of the song
+
+- **Click** the bar numbers to move the playhead.
+- **Click and drag** along them to choose a stretch. It lights up across the tracks,
+  and a small bar offers what to do with it:
+  - **Record this part** (Shift+R) counts you in, records only that stretch and stops
+    by itself. This is punching in. Red markers show the stretch, and **Punch** stays
+    on so you can try again; press **Punch** (Shift+P) to go back to normal recording.
+  - **Loop this part** (Ctrl+Shift+L) plays it over and over.
+- Dragging across **empty space in the tracks** chooses a stretch too, along with any
+  clips it touches. Clicking a **section's name** under the bar numbers chooses that
+  whole section.
+- With **Punch** already on, dragging moves the red markers to the new stretch.
+- Click anywhere else, or press Esc in the tracks, to let it go.
+- **Alt+drag** along the bar numbers scrubs: you hear the song go past.
 
 ### Keeping a take
 
@@ -646,7 +668,8 @@ over 20 ms. Swapping the file outright used to pop on almost every edit made
 during playback: 15 clicks in a 14 s session of 11 edits before, 0 after,
 measured at the device output.
 
-**Beatbox hits** (the switch beside **Melody**) shows a beatbox take instead: see *Beat Box* below.
+On a vocal percussion track, **Beatbox hits** (the switch beside **Melody**) shows the take as drum hits:
+see *Beat Box* below.
 
 **Sibilants** — the "s" and "sh" sounds — are found by the analysis and kept
 apart from the notes, which is what stops tuning from shifting your consonants.
@@ -669,8 +692,8 @@ this is for evening out a performance, not flattening it. With a note selected
 it works on that note alone; otherwise on the whole clip. One undo step.
 * **Click the background** to put the playhead there; **drag along it** to
   scrub the mix.
-* The same scrub works on the **arrangement ruler**: click to move the
-  playhead, drag to hear the song go past. It only sounds while stopped —
+* The **arrangement ruler** scrubs with **Alt+drag** (a plain drag there chooses a
+  part of the song). It only sounds while stopped —
   during playback a drag just moves the playhead.
 * **Space** starts the transport from the playhead, **Escape** stops it.
 * The playhead follows the transport through the clip while it plays.
@@ -961,12 +984,25 @@ never waits on an effects pass. Choose **Off** to get back to editing clips.
 
 ---
 
+## Simple and Advanced mode
+
+The **Simple | Advanced** switch at the right end of the transport decides how much
+the window shows. It starts on Simple, and your choice is remembered. Your song is the
+same either way, and every keyboard shortcut and Ctrl+K work in both.
+
+Advanced adds, in the transport: the time signature, tap tempo, record modes, the
+click's volume, the count-in length and the guide tone levels. On the tracks:
+automation, and sending a clip to the sampler. In the menus: tempo and time signature
+changes, lead-in and bar 1, quantize and reverse, freeze and bounce, track groups,
+track heights, templates and re-render. A record mode other than New take stays in
+sight in Simple mode, because it changes what the next take does.
+
 ## Tempo, time signature and key
 
 The **TEMPO · KEY** group in the transport is always in sight, even on a
 1280 px laptop: type the tempo in the **BPM** box (or press **Tap** in time),
-click the key (**C major**) to pick another note or major / minor, and click
-the time signature (**4/4**, or **Song → Tempo, time signature and key**,
+click the key (**C major**) to pick another note or major / minor, and in
+Advanced mode click the time signature (**4/4**, or **Song → Tempo, time signature and key**,
 Ctrl+Shift+B) for the rest. Both tempo and time signature can change
 part-way through: add a row for the bar where the change starts (the
 signature then shows a **+**).

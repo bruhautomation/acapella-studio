@@ -3,6 +3,24 @@
 What changed in each version of Acapella Studio, newest first. The app shows a version's section in
 **Help > What's new**, once after an update, and the release notes on GitHub carry the same text.
 
+## Unreleased
+
+**Simple and Advanced modes.** A switch at the right end of the header. Simple, the default, shows what you
+need to record, tune and mix. Advanced adds time signatures and tempo changes, tap tempo, record modes,
+automation and more. Your song and your keyboard shortcuts are the same in both.
+
+**Choose a part of the song by dragging.** Click the bar numbers to move the playhead; click and drag along
+them to choose a part, then press Record this part or Loop this part. Alt+drag scrubs, as a plain drag used to.
+
+**Buttons that look on or off.** A button that is switched on is now filled light purple. The purple outline
+is gone.
+
+**Quieter defaults.** Monitor and the metronome start off, including once in songs you already have. The
+count-in still clicks.
+
+**Only what applies.** Beatbox tools show only on vocal percussion tracks, a track's input box only when your
+interface has more than one input, and the Glide, Slide, Press and Lift lanes only for instruments.
+
 ## 0.3.0 (2026-12-21)
 
 **A simpler song library.** File > Song library now holds 25 very simple songs, every one in four-part
