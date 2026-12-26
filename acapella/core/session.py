@@ -269,6 +269,8 @@ class Session:
             )
         project = from_jsonable(Project, data)
         _migrate(project, version)
+        if "hearing_defaults" not in (data.get("settings") or {}):
+            project.settings.click_enabled = project.settings.monitor_enabled = False
         from ..fx.plugins import plain_states
 
         plain_states(project)          # states the audio server saved in JUCE's text form

@@ -95,7 +95,7 @@ class EditorPane(QWidget):
             self.chain_toggle = QPushButton("Effects")
             self.chain_toggle.setCheckable(True)
             self.chain_toggle.setChecked(True)
-            self.chain_toggle.setIcon(icon("sliders", theme.TEXT_DIM, active=theme.TEXT))
+            self.chain_toggle.setIcon(icon("sliders", theme.TEXT_DIM, active=theme.ON_TOGGLE))
             self.chain_toggle.setIconSize(QSize(14, 14))
             self.chain_toggle.setProperty("role", "compact")
             self.chain_toggle.setFixedHeight(theme.HEIGHT_S)

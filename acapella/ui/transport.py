@@ -75,6 +75,8 @@ class TransportBar(QFrame):
     modeChanged = Signal(str)
     #: The "?" button: show the guided tour.
     tourRequested = Signal()
+    #: The Simple | Advanced switch: True for Advanced.
+    advancedChanged = Signal(bool)
 
     def __init__(self, studio: Studio, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -116,7 +118,7 @@ class TransportBar(QFrame):
             f"QScrollBar:horizontal{{background:{theme.BG_DEEP};height:6px;margin:0;}}"
         )
         content = NaturalRow()
-        content.setStyleSheet("background:transparent;")
+        content.setStyleSheet("NaturalRow{background:transparent;}")   # this row only: unscoped, it blanked every button in it
         outer.addWidget(self.strip)
         self.strip.setWidget(content)
         #: Enough for Play/Stop/Record and the position readout; the rest of
@@ -149,6 +151,7 @@ class TransportBar(QFrame):
         self._build_source()
         self.row.addStretch(1)
         self._build_more()
+        self._build_view_switch()
 
         self.refresh()
 
@@ -205,6 +208,72 @@ class TransportBar(QFrame):
                        self.rec_mode.currentIndexChanged):
             signal.connect(lambda *_: self._refit_timer.start())
 
+    # ------------------------------------------------------------------
+    # Simple and Advanced
+    # ------------------------------------------------------------------
+    def _build_view_switch(self) -> None:
+        """Simple | Advanced, at the bar's right end, always in sight."""
+        self.simple_mode = QPushButton("Simple")
+        self.advanced_mode = QPushButton("Advanced")
+        tips = ("Simple: just what you need to record, tune and mix a song",
+                "Advanced: adds time signature changes, tap tempo, record modes, guide levels, automation "
+                "and more. Your song stays the same either way")
+        line = QHBoxLayout()
+        line.setSpacing(0)
+        for button, advanced, side, tip in ((self.simple_mode, False, "left", tips[0]),
+                                            (self.advanced_mode, True, "right", tips[1])):
+            button.setCheckable(True)
+            button.setToolTip(tip)
+            button.setAccessibleName(f"{button.text()} mode")
+            button.setProperty("role", f"segment-{side}")
+            button.setFixedHeight(theme.HEIGHT_S)
+            button.clicked.connect(lambda _=False, on=advanced: self.set_advanced(on))
+            line.addWidget(button)
+        self.view_switch = QWidget()
+        column = QVBoxLayout(self.view_switch)
+        column.setContentsMargins(theme.SPACE_XS, theme.SPACE_XS, theme.SPACE_S, theme.SPACE_XS + 2)
+        column.setSpacing(1)
+        column.addWidget(_caption("MODE"))
+        column.addLayout(line)
+        column.addStretch(1)
+        self.layout().addWidget(self.view_switch)
+        self._sync_view_switch()
+
+    @property
+    def advanced(self) -> bool:
+        return bool(getattr(self.studio.prefs, "advanced_mode", False))
+
+    def set_advanced(self, on: bool) -> None:
+        changed = self.advanced != bool(on)
+        if changed:
+            self.studio.prefs.advanced_mode = bool(on)
+            self.studio.prefs.save()
+        self._sync_view_switch()
+        if changed:
+            self._fit_groups()
+            self.advancedChanged.emit(bool(on))
+
+    def _sync_view_switch(self) -> None:
+        self.simple_mode.setChecked(not self.advanced)
+        self.advanced_mode.setChecked(self.advanced)
+        self.key_more.setVisible(self.advanced)
+
+    def _left_out(self) -> list[QWidget]:
+        """The controls Simple mode leaves out. A record mode other than the usual stays in sight: it
+        decides what the next take does to the last one."""
+        if self.advanced:
+            return []
+        out = [self.song, self.tap, self.click_level, self.count_in, self.guide_button]
+        if not self._pinned("REC MODE"):
+            out.append(self.rec_mode)
+        return out
+
+    def _show_group(self, name: str, shown: bool) -> None:
+        self._set_layout_visible(self._groups[name], shown)
+        if shown:
+            for widget in self._left_out():
+                widget.hide()
+
     def _pinned(self, name: str) -> bool:
         """A control that is switched away from its usual setting yields only after everything else, so the
         bar does not hide that the next take will only punch in, or that the keyboard plays notes."""
@@ -243,6 +312,7 @@ class TransportBar(QFrame):
             check("Click (metronome)   (C)", self.click)
         if "COUNT-IN" in hidden:
             check("Count-in before recording", self.count_in_on)
+        if "COUNT-IN" in hidden and self.advanced:
             sub = menu.addMenu(f"Count-in length: {self.count_in.value()} bar")
             sub.setToolTipsVisible(True)
             sub.setEnabled(self.count_in_on.isChecked())
@@ -339,13 +409,17 @@ class TransportBar(QFrame):
         self.mode_hint.setVisible(mode == "loop")
 
     def shown(self, widget: QWidget) -> QWidget:
-        """The control itself, or the More button when it has stepped aside into its menu (for the
-        lessons, which point at a control)."""
+        """The control itself, or the More button when it has stepped aside into its menu, or the
+        Simple | Advanced switch when Simple mode leaves it out (for the lessons, which point at a control)."""
+        if widget in self._left_out():
+            return self.view_switch
         return self.more if self._yielded(widget) else widget
 
     def _yielded(self, widget: QWidget) -> bool:
         """Whether the fitting has put this control away (isHidden() cannot tell: before the bar is first
         shown every child counts as hidden)."""
+        if hasattr(self, "view_switch") and widget in self._left_out():
+            return True
         for name in getattr(self, "_hidden_groups", ()):
             unit = self._groups.get(name)
             if unit is widget or (isinstance(unit, (list, tuple)) and widget in unit):
@@ -357,11 +431,15 @@ class TransportBar(QFrame):
         content = self.strip.widget()
         if content is None or not hasattr(self, "more"):
             return
-        for name in self._hidden_groups:
-            self._set_layout_visible(self._groups[name], True)
+        for name in self.YIELDING:
+            if name in self._groups:
+                self._show_group(name, True)
+        left_out = self._left_out()
+        self.song.setVisible(self.song not in left_out)       # not in a group that yields
         self._hidden_groups = hidden = []
         self._sync_captions()
-        room = self.width() - self.more.sizeHint().width()
+        width = self.width() - self.view_switch.sizeHint().width()
+        room = width - self.more.sizeHint().width()
         # activate() as well as invalidate(): without it the size hint stays the
         # one from before a group was hidden, so the loop saw no gain from
         # hiding anything and hid every group -- the tempo included -- as soon
@@ -370,11 +448,13 @@ class TransportBar(QFrame):
         self.row.activate()
         # Switched-on toggles last of all: the tempo and key matter more even than those.
         order = [n for n in self.YIELDING if not self._pinned(n)] + [n for n in self.YIELDING if self._pinned(n)]
+        order = [n for n in order if self._groups.get(n) not in left_out
+                 and not (n == "GUIDE" and self.guide_button in left_out)]
         for name in order:
-            if content.sizeHint().width() <= (self.width() if not hidden else room):
+            if content.sizeHint().width() <= (width if not hidden else room):
                 break
             if name in self._groups:
-                self._set_layout_visible(self._groups[name], False)
+                self._show_group(name, False)
                 hidden.append(name)
                 self._sync_captions()
                 self.row.invalidate()
@@ -382,12 +462,12 @@ class TransportBar(QFrame):
         # Then the gaps: hiding Count-in may leave room for the smaller Tap or Punch hidden before it.
         for name in [n for n in reversed(hidden) if len(hidden) > 1]:
             hidden.remove(name)
-            self._set_layout_visible(self._groups[name], True)
+            self._show_group(name, True)
             self._sync_captions()
             self.row.invalidate()
             self.row.activate()
             if content.sizeHint().width() > room:
-                self._set_layout_visible(self._groups[name], False)
+                self._show_group(name, False)
                 hidden.append(name)
                 self._sync_captions()
                 self.row.invalidate()
@@ -464,7 +544,7 @@ class TransportBar(QFrame):
         button.setText("")
         button.setProperty("role", "compact-icon")
         button.setAccessibleName(label)
-        button.setIcon(icon(name, theme.TEXT_DIM, active=theme.TEXT))
+        button.setIcon(icon(name, theme.TEXT_DIM, active=theme.ON_TOGGLE))
         button.setIconSize(QSize(16, 16))
         button.setFixedWidth(theme.HEIGHT_L)
         button.setMinimumWidth(theme.HEIGHT_L)
@@ -540,9 +620,9 @@ class TransportBar(QFrame):
         self.rec_mode.currentIndexChanged.connect(
             lambda _i: self.studio.set_session_setting("record_mode", self.rec_mode.currentData()))
         self.punch = self._toggle(
-            "Punch", "Punch in: fix just one stretch. Recording happens only between the red "
-                     "markers on the ruler, then stops by itself   (Shift+P)", 48)
-        self.punch.setIcon(icon("scissors", theme.TEXT_DIM, active=theme.TEXT))
+            "Punch", "Punch in: fix just one stretch. Drag along the bar numbers to choose it; recording "
+                     "happens only there (between the red markers), then stops by itself   (Shift+P)", 48)
+        self.punch.setIcon(icon("scissors", theme.TEXT_DIM, active=theme.ON_TOGGLE))
         self.punch.setIconSize(QSize(13, 13))
         self.punch.setMinimumWidth(self.punch.sizeHint().width())
         self.punch.toggled.connect(self.punchToggled.emit)
@@ -671,7 +751,7 @@ class TransportBar(QFrame):
         self.key_modes.addButton(self.key_major, 0)
         self.key_modes.addButton(self.key_minor, 1)
         grid.addLayout(modes, 3, 0, 1, 6)
-        more = QPushButton("Time signature and tempo changes...")
+        more = self.key_more = QPushButton("Time signature and tempo changes...")
         more.setProperty("role", "compact")
         more.setFixedHeight(theme.HEIGHT_S)
         more.setToolTip("The Song settings: time signature, where bar 1 is, tempo changes part-way "
@@ -809,7 +889,7 @@ class TransportBar(QFrame):
         self.click = self._toggle(
             "Click", "Metronome (C) \u2014 a click on every beat while you play and record", 46
         )
-        self.click.setIcon(icon("metronome", theme.TEXT_DIM, active=theme.TEXT))
+        self.click.setIcon(icon("metronome", theme.TEXT_DIM, active=theme.ON_TOGGLE))
         self.click.setIconSize(QSize(14, 14))
         self.click.setMinimumWidth(self.click.sizeHint().width())
         self.click.toggled.connect(self._click_toggled)
@@ -944,7 +1024,7 @@ class TransportBar(QFrame):
             "listening on your mic's or interface's own headphone output is usually better.",
             62,
         )
-        self.monitor.setIcon(icon("headphones", theme.TEXT_DIM, active=theme.TEXT))
+        self.monitor.setIcon(icon("headphones", theme.TEXT_DIM, active=theme.ON_TOGGLE))
         self.monitor.setIconSize(QSize(14, 14))
         self.monitor.setMinimumWidth(self.monitor.sizeHint().width())
         self.monitor.toggled.connect(self._monitor_toggled)

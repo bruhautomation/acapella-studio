@@ -61,7 +61,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..audio.engine import TransportState
-from ..core.model import Clip, NoteEdit
+from ..core.model import Clip, NoteEdit, track_type
 from ..core.studio import Studio
 from ..dsp import correct as co
 from . import theme
@@ -584,6 +584,7 @@ class PitchEditor(QWidget):
             if mode == "notes":
                 bar.addSpacing(0)
         self.notes_button.setChecked(True)
+        self._show_view_switch(False)
         bar.addSpacing(10)
 
         tool_caption = QLabel("Tool:")
@@ -988,6 +989,11 @@ class PitchEditor(QWidget):
         self.plot.viewport().setCursor(cursor)
         self._update_status()
 
+    def _show_view_switch(self, shown: bool) -> None:
+        """Melody | Beatbox hits: only on a vocal percussion track. A singer has no use for drum hits."""
+        self.notes_button.setVisible(shown)
+        self.beats_button.setVisible(shown)
+
     def set_view(self, mode: str) -> None:
         self.view_mode = "beats" if mode == "beats" else "notes"
         (self.beats_button if self.view_mode == "beats" else self.notes_button).setChecked(True)
@@ -1152,11 +1158,7 @@ class PitchEditor(QWidget):
             self._framed = False
             opening = self.studio.project.clip_by_id(clip_id) if clip_id else None
             track = self.studio.project.track_by_id(opening.track_id) if opening is not None else None
-            if opening is not None and (
-                (track is not None and track.kind == "beat")
-                or opening.has_beat_work()
-                or self.studio.beats_for_clip(clip_id) is not None
-            ):
+            if track is not None and track_type(track) == "percussion":
                 self.view_mode = "beats"
             elif opening is not None:
                 # A sung take opens as notes: after a beatbox take (or a look at "Beatbox hits"),
@@ -1164,6 +1166,11 @@ class PitchEditor(QWidget):
                 self.view_mode = "notes"
         self.clip_id = clip_id
         clip = self.clip
+        owner = self.studio.project.track_by_id(clip.track_id) if clip is not None else None
+        percussion = owner is not None and track_type(owner) == "percussion"
+        self._show_view_switch(percussion)
+        if not percussion:
+            self.view_mode = "notes"             # also when the track's type was just changed to singing
         self.correction_panel.set_clip(self.clip_id if clip is not None else "")
         self.clip_settings.set_clip(self.clip_id if clip is not None else "")
         if clip is None:

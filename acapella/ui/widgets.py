@@ -411,7 +411,7 @@ class ToolStrip(QWidget):
             f"height:{STRIP_BAR_HEIGHT}px;margin:0;}}"
         )
         self._content = NaturalRow()
-        self._content.setStyleSheet("background:transparent;")
+        self._content.setStyleSheet("NaturalRow{background:transparent;}")   # this row only: unscoped, it blanked every button in it
         self._content.installEventFilter(self)          # see eventFilter below
         self.strip.setWidget(self._content)
         outer.addWidget(self.strip)

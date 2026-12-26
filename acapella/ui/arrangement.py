@@ -370,6 +370,7 @@ class TrackHeader(QFrame):
         self.input.setAccessibleName("Track recording input")
         self.input.currentIndexChanged.connect(self._set_input)
         row.addWidget(self.input)
+        self.input.setVisible(False)             # refresh() shows it where there is a choice to make
         # An instrument part has no microphone input: it shows (and changes) its
         # instrument here instead.
         self.instrument_button = QPushButton("")
@@ -696,8 +697,15 @@ class TrackHeader(QFrame):
         # its notes itself) or a beat track.
         self.guide.setVisible(bool(track.part_id) and kind == "voice")
         # Only what this kind of part uses: an instrument has no mic input and no takes to comp.
-        self.input.setVisible(kind != "instrument")
-        self.takes_pill.setVisible(kind != "instrument")
+        # An input only where there is more than one to choose from (or one was chosen): a USB microphone
+        # is one input, and "In 1 / In 2" beside it meant nothing.
+        choices = self.studio.input_choices()
+        own_input = not getattr(track, "use_default_input", True)
+        self.input.setVisible(kind != "instrument" and (choices > 1 or own_input))
+        advanced = bool(getattr(self.studio.prefs, "advanced_mode", False))
+        takes = len(self.studio.project.takes_for(track.id))
+        self.takes_pill.setVisible(kind != "instrument" and (takes > 0 or track.show_takes))
+        self.automation.setVisible(advanced or bool(track.automation_view))
         self.instrument_button.setVisible(kind == "instrument")
         # Which keyboard it plays from only matters with more than one plugged in (or one chosen that is
         # unplugged): otherwise a "⌨ Default" chip on every instrument track was a riddle.
@@ -756,7 +764,6 @@ class TrackHeader(QFrame):
         self.solo.setChecked(track.solo)
         self.automation.setChecked(bool(track.automation_view))
         self.takes_pill.setChecked(track.show_takes)
-        takes = len(self.studio.project.takes_for(track.id))
         self.takes_pill.setToolTip(
             "No takes yet: record one first" if not takes else
             f"Show all {takes} take{'s' if takes != 1 else ''} underneath. Drag across one "
@@ -766,8 +773,7 @@ class TrackHeader(QFrame):
         self.gain_readout.setText(f"{track.gain_db:+.1f} dB")
         self.pan.setValue(int(round(getattr(track, 'pan', 0.0) * 100)))
 
-        channels = max(2, self.studio.engine._in_channels or 2,
-                       self.studio.project.settings.default_input_channel + 1)
+        channels = max(choices, track.input_channel + 1 if own_input else 1)
         # "Mic" (it was "Def"), not "Default": at a fixed 72 px the combo had a 40 px text
         # rect, so every item was drawn elided -- "De..." and "In..." look the
         # same, which is exactly the distinction this control exists to show.
@@ -844,9 +850,11 @@ class TrackHeader(QFrame):
         self.studio.request_render("solo")
 
     def _set_input(self, index: int) -> None:
-        if index < 0:
-            return
-        if self.studio.set_track_input(self.track_id, None if index == 0 else index - 1):
+        if index >= 0:
+            self._choose_input(None if index == 0 else index - 1)
+
+    def _choose_input(self, channel: int | None) -> None:
+        if self.studio.set_track_input(self.track_id, channel):
             self.changed.emit()
 
     def _set_pan(self, value: int) -> None:
@@ -1096,6 +1104,17 @@ class TrackHeader(QFrame):
                 why = self.studio.can_set_track_type(self.track_id, kind)
                 action.setEnabled(not why)
                 action.setToolTip(why or tip)
+            # The way back for an interface that was taken for a single microphone.
+            count = self.studio.input_choices(every=True)
+            if getattr(self.studio.prefs, "advanced_mode", False) and count > 1:
+                inputs = menu.addMenu("Record from")
+                own = None if getattr(track, "use_default_input", True) else track.input_channel
+                for channel in (None, *range(count)):
+                    action = inputs.addAction(
+                        "The input in Audio settings" if channel is None else f"In {channel + 1}",
+                        lambda c=channel: self._choose_input(c))
+                    action.setCheckable(True)
+                    action.setChecked(own == channel)
         menu.addAction("Duplicate track" + self._key("Tracks > Duplicate this track"), self._duplicate)
         order = [t.id for t in self.studio.project.tracks]
         index = order.index(self.track_id) if self.track_id in order else 0
@@ -1122,7 +1141,8 @@ class TrackHeader(QFrame):
             lambda: self._set_show_takes(not track.show_takes),
         )
         lanes.setEnabled(takes > 0 or track.show_takes)
-        self._automation_actions(menu.addMenu("Automation"), track)
+        if getattr(self.studio.prefs, "advanced_mode", False) or track.automation_view:
+            self._automation_actions(menu.addMenu("Automation"), track)
         menu.addSeparator()
         roles = menu.addMenu("Voice")
         for role in PartRole:
@@ -1278,6 +1298,9 @@ class TrackHeaderPanel(QScrollArea):
 class RulerCanvas(QWidget):
     """Bar numbers on top, the section ribbon underneath.
 
+    A click moves the playhead; a drag chooses a stretch of the song, to record over, loop or play
+    (``rangeChosen``). Alt+drag scrubs. A click on a section's name chooses that section's stretch.
+
     The ribbon is editable: drag the line between two sections to move it, and
     right-click for everything else. A drag only previews until the button is
     released, so one drag becomes one undo step rather than a hundred.
@@ -1287,7 +1310,13 @@ class RulerCanvas(QWidget):
     sectionClicked = Signal(str)
     sectionDoubleClicked = Signal(str)
     sectionsChanged = Signal()
+    #: A stretch dragged out: start and end beat.
+    rangeChosen = Signal(float, float)
+    #: A click: whatever stretch was chosen is let go.
+    rangeCleared = Signal()
 
+    #: The chosen stretch (set by ArrangementView), or None.
+    time_range: tuple[float, float] | None = None
     #: How close to a boundary counts as grabbing it, in pixels.
     GRAB = 5
     #: Don't fire scrub grains faster than this while dragging.
@@ -1306,6 +1335,8 @@ class RulerCanvas(QWidget):
 
         self._drag = None            # (section id, edge) while dragging
         self._punch_drag = None      # ("in" | "out", beat) while dragging a punch marker
+        #: {"x", "beat", "now", "section"} from a press on the ruler until it turns out a click or a drag.
+        self._range_drag: dict | None = None
         #: (kind, origin beat, (a, b) at the press, beat now) while dragging the loop brace.
         self._brace_drag = None
         pb = getattr(studio, "playback", None)
@@ -1327,8 +1358,9 @@ class RulerCanvas(QWidget):
         self._scrubbing = False
         self._last_scrub = 0.0
         self.setToolTip(
-            "Click to move the playhead, drag to scrub through the song. "
-            "The strip below is the song's sections: drag the lines between "
+            "Click to move the playhead. Drag to choose a part of the song, to record over or loop. "
+            "Alt+drag scrubs: you hear the song go past. "
+            "The strip below is the song's sections: click one to choose it, drag the lines between "
             "them to resize, right-click for more."
         )
 
@@ -1418,10 +1450,29 @@ class RulerCanvas(QWidget):
             painter.setPen(QPen(theme.c(theme.ACCENT), 2))
             painter.drawLine(x, 0, x, RULER_HEIGHT)
 
+        self._draw_range(painter)
         self._draw_loop_band(painter)
         self._draw_punch(painter)
         self._draw_playhead(painter)
         painter.end()
+
+    def _range_preview(self) -> tuple[float, float] | None:
+        """The stretch being dragged out, on the grid; None while it is still a click."""
+        drag = self._range_drag
+        if drag is None or not drag["moved"]:
+            return None
+        tm = self.studio.project.score.tempo_map
+        a, b = sorted(sections_mod.snap_beat(tm, v, self.snap_division()) for v in (drag["beat"], drag["now"]))
+        return (a, b) if b - a >= 1e-3 else None
+
+    def _draw_range(self, painter: QPainter) -> None:
+        span = self._range_preview() or self.time_range
+        if span is None:
+            return
+        x0, x1 = self.x_of(span[0]), self.x_of(span[1])
+        painter.fillRect(x0, 0, max(2, x1 - x0), RULER_HEIGHT - 20, theme.c(theme.TOGGLE_ON, 90))
+        for x in (x0, x1 - 1):
+            painter.fillRect(x, 0, 2, RULER_HEIGHT, theme.c(theme.TOGGLE_ON))
 
     #: The strip at the very top where the punch markers sit and are dragged.
     PUNCH_STRIP = 6
@@ -1578,11 +1629,18 @@ class RulerCanvas(QWidget):
             section = self.studio.project.section_at(beat)
             if section is not None:
                 self.sectionClicked.emit(section.id)
+                self._range_drag = {"x": x, "beat": beat, "now": beat, "moved": False, "section": section.id}
                 return
 
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
+            self._scrub_to(beat)
+            return
+        if event.modifiers() & Qt.KeyboardModifier.AltModifier:
             self._scrubbing = True
-        self._scrub_to(beat)
+            self._scrub_to(beat)
+            return
+        # A click or a drag: which one shows only once the mouse moves, so the playhead waits for that.
+        self._range_drag = {"x": x, "beat": beat, "now": beat, "moved": False, "section": ""}
 
     def _scrub_to(self, beat: float) -> None:
         """Move the playhead, and sound what is under it.
@@ -1605,6 +1663,12 @@ class RulerCanvas(QWidget):
         if self._brace_drag is not None:
             kind, origin, span, _now = self._brace_drag
             self._brace_drag = (kind, origin, span, self.beat_at(x))
+            self.update()
+            return
+        if self._range_drag is not None:
+            drag = self._range_drag
+            drag["now"] = self.beat_at(x)
+            drag["moved"] = drag["moved"] or abs(x - drag["x"]) >= DRAG_THRESHOLD
             self.update()
             return
         # A drag or scrub in progress comes before the hover cursors: the pointer dipping
@@ -1632,7 +1696,7 @@ class RulerCanvas(QWidget):
         elif on_ribbon:
             self.unsetCursor()               # the ribbon body selects sections
         else:
-            self.setCursor(Qt.CursorShape.SizeHorCursor)   # the scrub strip
+            self.setCursor(Qt.CursorShape.IBeamCursor)     # drag to choose a stretch
 
     def mouseReleaseEvent(self, event) -> None:
         if self._brace_drag is not None:
@@ -1654,6 +1718,9 @@ class RulerCanvas(QWidget):
             self.studio.set_punch_range(a, b, enabled=True)
             self.update()
             return
+        if self._range_drag is not None:
+            self._finish_range_drag()
+            return
         if self._scrubbing:
             self._scrubbing = False
             self.studio.playback.scrub_end(self)
@@ -1670,6 +1737,23 @@ class RulerCanvas(QWidget):
             snap=not fine, division=self.snap_division(),
         ):
             self.sectionsChanged.emit()
+        self.update()
+
+    def _finish_range_drag(self) -> None:
+        drag, span = self._range_drag, self._range_preview()
+        self._range_drag = None
+        if span is not None:
+            self.rangeChosen.emit(*span)
+        elif drag["section"]:
+            section = self.studio.project.section_by_id(drag["section"])
+            if section is not None:
+                self.rangeChosen.emit(section.start_beat, section.end_beat)
+        else:
+            self.rangeCleared.emit()
+            self.seek.emit(drag["beat"])
+            # While playing, play on from there. Silent while stopped: a click is not a scrub.
+            self.studio.playback.scrub_to(drag["beat"], owner=self, listen=False)
+            self.studio.playback.scrub_end(self)
         self.update()
 
     def mouseDoubleClickEvent(self, event) -> None:
@@ -1808,6 +1892,11 @@ class LanesCanvas(QWidget):
     patternActivated = Signal(str)
     #: A step pattern dragged from the Steps tab and let go here: (rack id, beat).
     stepPatternDropped = Signal(str, float)
+    #: Dragging across empty space chose a stretch of the song / a press let it go.
+    rangeChosen = Signal(float, float)
+    rangeCleared = Signal()
+    #: The chosen stretch (set by ArrangementView), or None.
+    time_range: tuple[float, float] | None = None
     #: Audio files dragged in from outside: (paths, the lane's track id or "", beat).
     audioFilesDropped = Signal(list, str, float)
 
@@ -1831,7 +1920,7 @@ class LanesCanvas(QWidget):
         "pattern_end": "Drag to make this block loop for longer, or cut it short",
         "paint": "Click to paint the chosen pattern here",
         "height": "Drag to resize this track (Alt: every track). Double-click to collapse.",
-        "": "Click to move the playhead · drag to select clips",
+        "": "Click to move the playhead · drag to choose a part of the song, and the clips in it",
     }
 
     def __init__(self, studio: Studio, parent: QWidget | None = None) -> None:
@@ -2235,6 +2324,11 @@ class LanesCanvas(QWidget):
                 continue
             self._paint_take_lane(painter, track, take, top, visible)
 
+        if self.time_range is not None:
+            x0, x1 = self.x_of(self.time_range[0]), self.x_of(self.time_range[1])
+            painter.fillRect(x0, 0, max(2, x1 - x0), self.height(), theme.c(theme.TOGGLE_ON, 30))
+            for x in (x0, x1 - 1):
+                painter.fillRect(x, 0, 1, self.height(), theme.c(theme.TOGGLE_ON, 170))
         self._paint_ghosts(painter, visible)
         self._paint_drag(painter)
         self._paint_recording(painter, visible)
@@ -2995,6 +3089,8 @@ class LanesCanvas(QWidget):
         self._pressed = True
         mods = event.modifiers()
         edge = self.height_edge_at(point.y())
+        if edge is None and self.time_range is not None:
+            self.rangeCleared.emit()               # any press on the tracks starts something new
         if edge is not None and not mods & Qt.KeyboardModifier.ControlModifier:
             self._drag = {"kind": "height", "track": edge.id}
             self.heightEdgePressed.emit(edge.id, event.globalPosition().y(),
@@ -3375,6 +3471,9 @@ class LanesCanvas(QWidget):
                         if self.clip_rect(clip, track, top, height).intersects(rect):
                             hits.append(clip.id)
                 self.select(list(drag["base"]) + hits, hits[0] if hits else "")
+                a, b = self.snap(self.beat_at(rect.left())), self.snap(self.beat_at(rect.right()))
+                if rect.width() > DRAG_THRESHOLD and b - a >= 1e-3:
+                    self.rangeChosen.emit(a, b)     # the same drag chooses the stretch, as on the ruler
         elif kind == "comp":
             a, b = sorted((drag["a"], drag["b"]))
             a, b = self.snap(a, drag["free"]), self.snap(b, drag["free"])
@@ -3807,8 +3906,14 @@ class LanesCanvas(QWidget):
         arrange = menu.addAction("Arrange this melody...", lambda: self.arrangeRequested.emit(clip.id))
         arrange.setToolTip("Turn this take into notes, choose an a cappella style, and Acapella Studio writes the other "
                            "parts at once, on this computer; then they are sung in an AI copy of your voice")
-        menu.addAction("Convert to beatbox", lambda: self._convert_to_beatbox(ids))
-        send = menu.addMenu("Send to sampler")
+        from ..core.model import track_type
+
+        owner = self.studio.project.track_by_id(clip.track_id)
+        if owner is not None and track_type(owner) == "percussion":
+            menu.addAction("Convert to beatbox", lambda: self._convert_to_beatbox(ids))
+        send = QMenu("Send to sampler", menu)
+        if getattr(self.studio.prefs, "advanced_mode", False):
+            menu.addMenu(send)
         send.setToolTipsVisible(True)
         for label, mode, by, tip in (
                 ("Chop at each sound (vocal chops, a beatbox kit)", "slice", "onsets",
@@ -3983,6 +4088,7 @@ class LanesCanvas(QWidget):
             return
         if key == Qt.Key.Key_Escape:
             self.select([])
+            self.rangeCleared.emit()
             event.accept()
             return
         super().keyPressEvent(event)
@@ -4053,6 +4159,8 @@ class ArrangementView(QWidget):
 
     #: The pattern bar wants a pattern opened (pattern id).
     patternEditRequested = Signal(str)
+    #: A stretch of the song was dragged out (see time_range).
+    rangeChosen = Signal(float, float)
 
     def __init__(self, studio: Studio, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -4125,6 +4233,8 @@ class ArrangementView(QWidget):
         self.ruler.sectionClicked.connect(self._select_section)
         self.ruler.sectionDoubleClicked.connect(self.sectionActivated.emit)
         self.ruler.sectionsChanged.connect(self.changed.emit)
+        self.ruler.rangeChosen.connect(self._range_dragged)
+        self.ruler.rangeCleared.connect(lambda: self.set_time_range(None))
         right.addWidget(self.ruler)
 
         self.scroll = QScrollArea()
@@ -4133,6 +4243,8 @@ class ArrangementView(QWidget):
         self.scroll.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
         self.lanes = LanesCanvas(studio)
         self.lanes.seek.connect(self.seek.emit)
+        self.lanes.rangeChosen.connect(self._range_dragged)
+        self.lanes.rangeCleared.connect(lambda: self.set_time_range(None))
         self.lanes.clipSelected.connect(self._select_clip)
         self.lanes.clipActivated.connect(self.clipActivated.emit)
         self.lanes.clipSettingsRequested.connect(self.clipSettingsRequested.emit)
@@ -4164,12 +4276,61 @@ class ArrangementView(QWidget):
         self.pattern_bar.editRequested.connect(self.patternEditRequested.emit)
         self.lanes.patternSelected.connect(self.pattern_bar.select)
 
+        from .range_bar import RangeBar
+
+        #: The stretch of the song chosen by dragging, in beats; None when there is none. For this
+        #: sitting only: it is what Record this part, Loop and Punch act on, not part of the song.
+        self.time_range: tuple[float, float] | None = None
+        self._range_project = studio.session
+        self.range_bar = RangeBar(self)
+        self.range_bar.cleared.connect(lambda: self.set_time_range(None))
         self.rebuild()
+
+    # -- the chosen stretch ------------------------------------------------
+    def _range_dragged(self, start: float, end: float) -> None:
+        self.set_time_range((start, end))
+        if self.studio.engine.state is TransportState.STOPPED:
+            self.seek.emit(start)                 # Play starts at the stretch
+        self.rangeChosen.emit(start, end)
+
+    def set_time_range(self, span: tuple[float, float] | None) -> None:
+        self.time_range = self.ruler.time_range = self.lanes.time_range = span
+        self.ruler.update()
+        self.lanes.update()
+        self._place_range_bar()
+
+    def _place_range_bar(self) -> None:
+        """Under the ruler, at the stretch's left edge; hidden with it, while recording, or out of sight."""
+        bar = getattr(self, "range_bar", None)
+        if bar is None:
+            return
+        span = self.time_range
+        if span is not None and self.studio.session is not self._range_project:
+            self._range_project = self.studio.session
+            self.set_time_range(None)             # another song
+            return
+        self._range_project = self.studio.session
+        if span is None or self.studio.recording:
+            bar.hide()
+            return
+        from .range_bar import describe
+
+        left, right = self.ruler.x_of(span[0]), self.ruler.x_of(span[1])
+        if right < 0 or left > self.ruler.width():
+            bar.hide()
+            return
+        bar.label.setText(describe(self.studio.project.score.tempo_map, *span))
+        bar.adjustSize()
+        x = max(4, min(left + 4, self.ruler.width() - bar.width() - 4))
+        bar.move(self.ruler.mapTo(self, QPoint(x, RULER_HEIGHT + 4)))
+        bar.show()
+        bar.raise_()
 
     # -- sync --------------------------------------------------------------
     def _scrolled_x(self, value: int) -> None:
         self.ruler.offset = value
         self.ruler.update()
+        self._place_range_bar()
 
     def _scrolled_y(self, value: int) -> None:
         if self._syncing:
@@ -4228,6 +4389,7 @@ class ArrangementView(QWidget):
         bar.setValue(max(0, int(anchor * new - keep)))
         self.ruler.offset = bar.value()
         self.ruler.update()
+        self._place_range_bar()
         self.zoomChanged.emit(new)
 
     def zoom_to_fit(self, start_beat: float = 0.0, end_beat: float | None = None) -> None:
@@ -4282,6 +4444,7 @@ class ArrangementView(QWidget):
         self.ruler.update()
         self._keep_a_part_selected()
         self._update_start_card()
+        self._place_range_bar()
 
     def refresh(self) -> None:
         self.headers.refresh()
@@ -4292,6 +4455,7 @@ class ArrangementView(QWidget):
         self.ruler.update()
         self._keep_a_part_selected()
         self._update_start_card()
+        self._place_range_bar()
 
     #: Close the card (its ✕ or Esc): the song starts as one empty singing track, and the card is gone.
     emptySongRequested = Signal()

@@ -275,6 +275,14 @@ class ExpressionPanel(QWidget):
         root.addWidget(self.lane, 1)
         self.buttons["velocity"].setChecked(True)
 
+    def set_instrument(self, on: bool) -> None:
+        """Glide, Slide, Press and Lift shape an instrument's notes; a sung part has only its velocity."""
+        for key, button in self.buttons.items():
+            button.setVisible(on or key == "velocity")
+        if not on and self.lane.kind != "velocity":
+            self.buttons["velocity"].setChecked(True)
+            self.lane.set_kind("velocity")
+
     def sizeHint(self):  # noqa: N802 - Qt naming
         from PySide6.QtCore import QSize
 

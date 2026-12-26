@@ -336,7 +336,8 @@ def test_clicking_above_the_ribbon_seeks(ruler):
     seeks = []
     ruler.seek.connect(seeks.append)
     press(ruler, 200, 6)
-    assert seeks and seeks[0] == pytest.approx(ruler.beat_at(200))
+    release(ruler, 200, 6)
+    assert seeks == [pytest.approx(ruler.beat_at(200))]
 
 
 def test_the_ribbon_paints_with_a_drag_in_progress(ruler, studio):
@@ -350,26 +351,29 @@ def test_the_ribbon_paints_with_a_drag_in_progress(ruler, studio):
 # ==========================================================================
 # Scrubbing the arrangement ruler
 # ==========================================================================
+ALT = Qt.KeyboardModifier.AltModifier
+
+
 def drag(widget, x, y, buttons=Qt.MouseButton.LeftButton):
     widget.mouseMoveEvent(QMouseEvent(
         QEvent.Type.MouseMove, QPointF(x, y), Qt.MouseButton.NoButton,
         buttons, Qt.KeyboardModifier.NoModifier))
 
 
-def test_clicking_the_ruler_above_the_ribbon_starts_a_scrub(ruler, studio):
+def test_alt_on_the_ruler_starts_a_scrub(ruler, studio):
     seeks = []
     ruler.seek.connect(seeks.append)
-    press(ruler, 300, 6)
+    press(ruler, 300, 6, modifiers=ALT)
     assert ruler._scrubbing
     assert seeks and seeks[0] == pytest.approx(ruler.beat_at(300))
     release(ruler, 300, 6)
     assert not ruler._scrubbing
 
 
-def test_dragging_along_the_ruler_keeps_seeking(ruler, studio):
+def test_alt_dragging_along_the_ruler_keeps_seeking(ruler, studio):
     seeks = []
     ruler.seek.connect(seeks.append)
-    press(ruler, 200, 6)
+    press(ruler, 200, 6, modifiers=ALT)
     for x in (240, 280, 320):
         drag(ruler, x, 6)
     release(ruler, 320, 6)
@@ -384,7 +388,7 @@ def test_scrubbing_sounds_the_mix_under_the_cursor(ruler, studio, monkeypatch):
 
     heard = []
     monkeypatch.setattr(studio, "scrub", lambda beat, **k: heard.append(beat) or True)
-    press(ruler, 260, 6)
+    press(ruler, 260, 6, modifiers=ALT)
     assert heard, "a scrub should sound something"
 
     studio.playback._last_scrub = 0.0   # bypass the throttle (it lives in the playback model)
@@ -397,7 +401,7 @@ def test_scrubbing_is_throttled(ruler, studio, monkeypatch):
     studio.audio.ready = True
     heard = []
     monkeypatch.setattr(studio, "scrub", lambda beat, **k: heard.append(beat) or True)
-    press(ruler, 200, 6)
+    press(ruler, 200, 6, modifiers=ALT)
     for x in range(210, 260, 5):     # a burst of moves inside one interval
         drag(ruler, x, 6)
     release(ruler, 260, 6)
@@ -417,7 +421,7 @@ def test_scrubbing_stays_out_of_the_way_during_playback(ruler, studio, monkeypat
     seeks = []
     ruler.seek.connect(seeks.append)
 
-    press(ruler, 300, 6)
+    press(ruler, 300, 6, modifiers=ALT)
     assert seeks, "it should still move the playhead"
     assert not heard, "but not scrub over the top of playback"
     release(ruler, 300, 6)

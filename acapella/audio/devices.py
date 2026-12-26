@@ -12,6 +12,7 @@ Host API preference, best first:
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import sounddevice as sd
@@ -96,6 +97,27 @@ class DeviceInfo:
     def label(self, direction: str = "") -> str:
         chans = self.max_input_channels if direction == "in" else self.max_output_channels
         return f"{self.name}  [{self.host_api}, {chans} ch]"
+
+
+#: A single microphone, whatever its channel count: a USB microphone (a Yeti) or a headset reports a
+#: stereo pair of itself, not two sockets.
+_ONE_MIC = re.compile(r"\bmic\b|microphone|headset|webcam|camera|airpods|yeti|snowball|array", re.I)
+#: Boxes with separate sockets, which Windows may still call "Microphone (Scarlett 2i2 USB)".
+_INTERFACE = re.compile(
+    r"focusrite|scarlett|clarett|vocaster|interface|\d+i\d+o?\b|audient|\bevo ?\d|\bid\d+\b|motu|"
+    r"\brme\b|babyface|fireface|apollo|volt ?\d|presonus|audiobox|studio ?\d+c?\b|u-?phoria|umc ?\d|behringer|"
+    r"steinberg|\bur\d|m-audio|m-track|komplete|ssl ?2|minifuse|zoom|tascam|roland|rubix|mixer|"
+    r"\bline\b|analogue|analog\b", re.I)
+
+
+def separate_inputs(device: DeviceInfo | None) -> int:
+    """How many inputs of ``device`` are worth choosing between: 1 for a microphone, else its channels."""
+    if device is None:
+        return 1
+    count = max(1, int(device.max_input_channels))
+    if count > 2 or device.is_asio or _INTERFACE.search(device.name):
+        return count
+    return 1 if _ONE_MIC.search(device.name) else count
 
 
 def _host_api_name(index: int) -> str:

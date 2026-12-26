@@ -372,10 +372,15 @@ def test_a_section_can_be_renamed_from_the_side_panel(window, monkeypatch):
 
 
 def test_the_part_header_offers_the_default_input(window):
+    from acapella.audio.devices import DeviceInfo
+
     studio = window.studio
     track = studio.project.tracks[0]
     header = window.arrangement.headers.headers[track.id]
-    header.refresh() if hasattr(header, "refresh") else None
+    # An interface with two sockets: something to choose between.
+    studio.engine._input_device = DeviceInfo(0, "Analogue 1 + 2 (Focusrite USB Audio)", "Windows WASAPI", 2, 0,
+                                             48000.0, 0.0, 0.0)
+    header.refresh()
     from PySide6.QtCore import Qt
 
     # "Mic" (the default input), not "Default": short enough that the header's combo can show it

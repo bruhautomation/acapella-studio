@@ -1752,6 +1752,9 @@ class NoteEditor(QWidget):
         if getattr(self, "cowriter", None) is not None:
             self.cowriter.part_changed()               # ideas belonged to the other part
         self.canvas.set_part(part_id)
+        if hasattr(self, "lanes"):
+            owner = next((t for t in self.studio.project.tracks if t.part_id == part_id), None)
+            self.lanes.set_instrument(owner is None or owner.kind == "instrument")
         if hasattr(self, "pattern_bars"):
             self._show_pattern_controls()
         self._sync_rows()
