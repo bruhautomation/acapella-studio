@@ -161,6 +161,9 @@ def test_the_clip_panel_shows_the_clips_menu(clip_window):
     win.arrangement.lanes.select([clip.id])
     inspector.set_clip(clip.id)
     assert inspector.actions_button.isEnabled() and inspector.actions_button.toolTip() != "Select a clip first"
+    assert "Send to sampler" not in [a.text() for a in inspector.clip_actions_menu().actions()]     # Advanced only
+    win.transport.set_advanced(True)
+    QApplication.processEvents()
     menu = inspector.clip_actions_menu()
     texts = [a.text() for a in menu.actions()]
     for wanted in ("Vocal tools", "Send to sampler", "Follow tempo", "Delete\tDel", "Warp markers"):

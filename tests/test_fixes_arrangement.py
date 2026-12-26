@@ -575,11 +575,11 @@ def test_the_input_selector_shows_its_items_whole(window):
 # F105 -- the transport's settings were thrown away on quit
 # ==========================================================================
 @pytest.mark.parametrize("control,act,key,expected", [
-    ("click", lambda t: t.click.setChecked(False), "click_enabled", False),
+    ("click", lambda t: t.click.setChecked(True), "click_enabled", True),
     ("count-in", lambda t: t.count_in.setValue(6), "count_in_bars", 6),
     ("guide", lambda t: t.guide.setChecked(False), "guide_tones_enabled", False),
     ("keep", lambda t: t.guide_keep.setChecked(True), "guide_mode", "always"),
-    ("monitor", lambda t: t.monitor.setChecked(False), "monitor_enabled", False),
+    ("monitor", lambda t: t.monitor.setChecked(True), "monitor_enabled", True),
 ])
 def test_transport_settings_mark_the_project_dirty(window, qt_app, control, act,
                                                    key, expected):

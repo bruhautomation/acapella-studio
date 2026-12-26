@@ -173,8 +173,9 @@ def steps(window) -> list[Step]:
     return [
         Step("Welcome to Acapella Studio", "Press ▶ to play, ■ to stop, or Space.",
              "Acapella Studio records a cappella: one track per voice, all sung by you. Space plays and stops; "
-             "click the bar numbers at the top to move, or drag along them to choose a part to loop or record. Shift+Space plays from the mouse. P plays the "
-             "section you are in, L loops it. The demo song's loop region is its chorus.",
+             "click the bar numbers at the top to move, or drag along them to choose a part to loop or record "
+             "(Alt+drag to scrub). Shift+Space plays from the mouse. P plays the section you are in, "
+             "L loops it. The demo song's loop region is its chorus.",
              lambda w: w.transport.play),
         Step("Record", "Press ● to record from the orange line.",
              "The orange line is the playhead. Record arms the selected track for you and counts you in. "

@@ -111,6 +111,7 @@ class TransportBar(QFrame):
         self.strip = QScrollArea()
         self.strip.setFrameShape(QFrame.Shape.NoFrame)
         self.strip.setWidgetResizable(True)
+        self.strip.setMinimumWidth(20)             # it scrolls; the Simple | Advanced switch beside it does not
         self.strip.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.strip.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.strip.setStyleSheet(

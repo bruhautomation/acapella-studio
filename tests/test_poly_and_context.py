@@ -118,7 +118,11 @@ def test_the_header_and_tabs_follow_the_kind_of_part(tmp_path):
     window._open_beatbox("")                             # asked for: it shows
     assert window.tabs.widget_visible(window.beatbox)
     voice_header = window.arrangement.headers.headers[voice.id]
-    assert not voice_header.input.isHidden() and voice_header.instrument_button.isHidden()
+    assert voice_header.instrument_button.isHidden()
+    assert voice_header.input.isHidden()                # one microphone: nothing to choose
+    studio.input_choices = lambda every=False: 2
+    voice_header.refresh()
+    assert not voice_header.input.isHidden()            # an interface with two sockets: a choice
     strip = window.mixer.strips[keys.id]
     assert strip.blend.isHidden()
     assert not window.mixer.strips[voice.id].blend.isHidden()
