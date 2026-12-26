@@ -3,6 +3,12 @@
 What changed in each version of Acapella Studio, newest first. The app shows a version's section in
 **Help > What's new**, once after an update, and the release notes on GitHub carry the same text.
 
+## Unreleased
+
+**The demo song sounds like singing.** *Harmony Road*, the song the lessons use, has new voices that sing the
+words, a new hand-written four-part harmony, and vocal percussion that builds from the verse to the chorus.
+If you opened the demo before, your old copy is kept, and File > Open demo song now opens the new one.
+
 ## 0.3.0 (2026-12-21)
 
 **A simpler song library.** File > Song library now holds 25 very simple songs, every one in four-part
