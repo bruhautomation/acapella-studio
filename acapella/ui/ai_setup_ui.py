@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
 from ..core import ai_setup as S, diagnostics, from_recording as FR
-from . import theme
+from . import theme, window_state
 
 WHAT = ("This adds the AI features, which run on your own computer:\n\n"
         "•  AI voices: hear your parts sung, in a copy of your voice if you like\n"
@@ -92,10 +92,10 @@ class SetupDialog(QDialog):
         what = QLabel(WHAT)
         what.setWordWrap(True)
         root.addWidget(what)
-        self.size = QLabel("")
-        self.size.setWordWrap(True)
-        self.size.setStyleSheet(f"color:{theme.TEXT_DIM};")
-        root.addWidget(self.size)
+        self.room = QLabel("")
+        self.room.setWordWrap(True)
+        self.room.setStyleSheet(f"color:{theme.TEXT_DIM};")
+        root.addWidget(self.room)
         self.bar = QProgressBar()
         self.bar.setRange(0, 1000)
         root.addWidget(self.bar)
@@ -115,6 +115,7 @@ class SetupDialog(QDialog):
         self.go = QPushButton("Set up AI features")
         self.go.setToolTip("Download everything and set it up. You can keep using Acapella Studio meanwhile")
         self.go.setDefault(True)
+        self.go.setProperty("role", "primary")
         self.go.clicked.connect(self._start)
         row.addWidget(self.go)
         root.addLayout(row)
@@ -123,6 +124,11 @@ class SetupDialog(QDialog):
         self._show_state()
 
     def _show_state(self) -> None:
+        self._fill_in()
+        if self.isVisible():
+            window_state.fit_minimum(self)        # each state shows other lines
+
+    def _fill_in(self) -> None:
         running = self.job.running
         self.bar.setVisible(running)
         self.locate.setVisible(not running)
@@ -133,7 +139,7 @@ class SetupDialog(QDialog):
             self.go.setToolTip("Close this window. The set-up goes on in the background")
             self.later.setText("Stop")
             self.later.setToolTip("Stop the set-up. What was downloaded is kept")
-            self.size.setText("You can keep using Acapella Studio while this runs. If you close it, the set-up "
+            self.room.setText("You can keep using Acapella Studio while this runs. If you close it, the set-up "
                               "carries on the next time you open it.")
             self._progress(self.job.fraction, self.job.message)
             return
@@ -142,7 +148,7 @@ class SetupDialog(QDialog):
         why = S.supported()
         if S.installed() and not S.outdated() and not S.unfinished():
             self.status.setText("The AI features are set up.")
-            self.size.setText("")
+            self.room.setText("")
             self.go.hide()
             self.locate.hide()
             self.later.setText("Close")
@@ -151,7 +157,7 @@ class SetupDialog(QDialog):
             self.go.setEnabled(False)
         else:
             gpu = S.nvidia()
-            self.size.setText(f"It downloads about {S.download_size(gpu) / 1e9:.0f} GB and needs about "
+            self.room.setText(f"It downloads about {S.download_size(gpu) / 1e9:.0f} GB and needs about "
                               f"{S.space_needed(gpu) / 1e9:.0f} GB of free space. No account is needed.")
 
     def _start(self) -> None:

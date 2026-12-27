@@ -87,6 +87,10 @@ def make(cls, win, folder: Path, midi: Path):
         return cls(win, U.Release(tag="v9.9.9", name="Acapella Studio 9.9.9", notes=notes,
                                   page="https://example.invalid/release",
                                   assets=[U.Asset("AcapellaStudio-9.9.9-setup.exe", "https://example.invalid/a")]))
+    if name == "ReadyDialog":
+        from ..core import updates as U
+
+        return cls(win, U.Prepared("9.9.9", folder / "setup.exe"))
     if name in ("RemoveVoiceDialog", "EditVoiceDialog"):
         from ..core import voice_library as VL
 

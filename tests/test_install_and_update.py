@@ -188,7 +188,7 @@ def test_one_button_sets_it_up_and_a_failure_can_be_tried_again(qapp, setup_ui, 
 
     monkeypatch.setattr(S, "run", run)
     dialog = setup_ui.SetupDialog()
-    assert "GB" in dialog.size.text() and dialog.go.text() == "Set up AI features"
+    assert "GB" in dialog.room.text() and dialog.go.text() == "Set up AI features"
     dialog.go.click()
     _until(qapp, lambda: not dialog.job.running)
     assert dialog.status.text() == "No network" and dialog.go.text() == "Try again"
