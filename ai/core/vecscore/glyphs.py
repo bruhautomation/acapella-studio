@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-FONT_DIR = Path(__file__).resolve().parents[2] / "vendor" / "musicfonts"
+FONT_DIR = Path(__file__).resolve().parents[1] / "musicfonts"
 REF_FONTS = ["Bravura.otf", "Leland.otf"]
 EM = 256          # render size in pixels per em
 GRID = 32         # comparison grid

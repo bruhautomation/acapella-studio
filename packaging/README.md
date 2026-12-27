@@ -25,26 +25,40 @@ Before building, build the real-time engine (`engine\README.md`): the spec bundl
 (Apple silicon only). There's no Mac to build on locally, so `.github/workflows/macos-dmg.yml` builds it on
 GitHub's Macs: it runs on every push to a `mac-*` branch, and from the Actions tab (**macOS DMG > Run
 workflow**). Give it a release tag, such as `v0.2.0`, and it also attaches the DMG to that release and adds
-its line to the release's `SHA256SUMS.txt`. Each run launches the packaged app headless for 45 seconds
-as a smoke test. Notes:
+its line to the release's `SHA256SUMS.txt`. Each run starts the packaged app, reads sheet music with it
+and replaces it from the disk image as an update does (`check_packaged.py`). Notes:
 
 - Build the engine with `--parallel <cores>`: a bare `--parallel` is unlimited `make -j` and swaps the
   runner for most of an hour (3 minutes when capped).
 - The engine uses JUCE's CoreAudio backend. The first build (v0.2.0) has been launched on GitHub's Mac
   but not yet tried with a real microphone.
-- The app is not signed or notarised (that needs a paid Apple Developer ID), so macOS warns on first
-  open: choose Done, then System Settings > Privacy & Security > Open Anyway.
-- The in-app updater cannot install on a Mac; it offers the download page instead.
+- **Signing.** There is no paid Apple Developer ID, so the app is signed "ad hoc" and is not notarised. macOS
+  blocks the first open of a copy that a web browser downloaded: choose Done, then System Settings > Privacy &
+  Security > Open Anyway. The disk image's window (`dmg_background.png`) says so. It happens once: what the app
+  downloads itself is not quarantined, so updates open normally. `install-mac.sh` (the README's Terminal line)
+  avoids it for the same reason.
+- `build_macos.py` signs with a fixed designated requirement (the bundle identifier). macOS ties the microphone
+  permission to it. Without it, every update would ask for the microphone again.
+- The app must never write into its own bundle, or it stops matching its signature.
 
-## What the packaged app leaves out
+## What ships, and what "Set up AI features" adds
 
-The `ai\` engine (PyTorch and the voice models, about 12 GB: Arrange's melody, "From a recording", sheet
-music, AI voices, speaking to the assistant), which needs its own Python environment. The installed app
-looks for it in `ACAPELLA_AI_DIR`, the folder chosen with "Locate the AI engine..." (shown beside any
-"not installed" message, kept in preferences), `ai\` beside `AcapellaStudio.exe`, and the source tree the
-build was made from (`_internal\ai_location.txt`, written by `build_windows.py`, except on GitHub).
-It also leaves out the app's Python source (the Claude assistant's "read the app's code" tools find nothing
-in a packaged app). Songs are kept in Documents\Acapella Studio and settings in %APPDATA%\Acapella Studio,
+`extras.py` adds programs to the finished app: Audiveris with its own Java, and Tesseract's English data (scans and
+photos of music), and `uv`. PDFs from music software are read by `ai\core\omr.py`, which the app runs as
+`AcapellaStudio --sheet-reader`.
+
+PyTorch and the models are too big for a GitHub release file (2 GB at most). **AI > Set up AI features**
+(`acapella\core\ai_setup.py`) uses `uv` to fetch Python and the libraries in `ai\requirements-app.txt` (versions
+pinned in `ai\constraints-app.txt`), then the models in `ai\setup_files.json`, each checked against its SHA-256.
+They go to `%LOCALAPPDATA%\Acapella Studio AI`, or `~/Library/Application Support/Acapella Studio/ai`. After an app
+update the engine gets the new version's code, and is set up again only if one of those three files changed.
+
+An engine elsewhere is found too: `ACAPELLA_AI_DIR`, the folder chosen with "Locate the AI engine..." (kept in
+preferences), `ai\` beside `AcapellaStudio.exe`, and the source tree the build was made from
+(`_internal\ai_location.txt`, written by `build_windows.py`, except on GitHub). An engine like that is never changed.
+
+The app's Python source is left out (the Claude assistant's "read the app's code" tools find nothing in a
+packaged app). Songs are kept in Documents\Acapella Studio and settings in %APPDATA%\Acapella Studio,
 so neither is touched by installing, upgrading or uninstalling. The first run after the rename moves
 Documents\Strata and copies %APPDATA%\Strata (acapella/core/prefs.py).
 
@@ -59,8 +73,9 @@ Documents\Strata and copies %APPDATA%\Strata (acapella/core/prefs.py).
 Merges that leave the version alone release nothing. To try a build first, run the workflow on another branch
 (**Actions > Release > Run workflow**): it builds and tests both installers without publishing.
 
-The app checks `https://api.github.com/repos/bruhautomation/acapella-studio/releases/latest` (once a day
-at most; Help > Check for updates... any time) and offers a newer version with its notes. "Update now"
-downloads the installer, checks it against `SHA256SUMS.txt` (an installer without a matching line is
-refused), closes the app the normal way (so unsaved songs prompt) and runs the installer silently, which
-reopens the app. `ACAPELLA_UPDATE_REPO=owner/name` points it at another repository, for testing.
+The app checks `https://api.github.com/repos/bruhautomation/acapella-studio/releases/latest` once a day (Help >
+Check for updates... any time). It downloads a newer version in the background, checks it against `SHA256SUMS.txt`
+(an installer without a matching line is refused), and installs it when the app is closed, or at once with
+**Restart now**. Windows runs the installer silently. On a Mac the new app is copied out of the disk image beside
+the old one, and the two are swapped once the app has closed. A copy that cannot install by itself offers the
+download instead. `ACAPELLA_UPDATE_REPO=owner/name` points it at another repository, for testing.

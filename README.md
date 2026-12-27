@@ -43,10 +43,9 @@ on Macs with Apple silicon. [Download it](#download) or read the [manual](docs/g
 
 ![The Pitch editor: sung notes against the written targets](docs/guide/img/pitch_editor.png)
 
-Arrange my melody, AI voices, importing from a recording, reading sheet music and
-speaking to the assistant need the AI engine, which has its own Python environment
-and models and is not in the installer
-([ai/README.md](ai/README.md), [packaging/README.md](packaging/README.md)).
+Arrange my melody, AI voices, importing from a recording and speaking to the
+assistant use AI models that run on your own computer. **AI > Set up AI features**
+downloads and configures them with one button (6 to 9 GB, no account).
 
 ## Download
 
@@ -59,12 +58,21 @@ one and download the file for your computer from its **Assets** list, at the bot
 | Your computer | Download | Then |
 |---|---|---|
 | **Windows** 10 or 11, 64-bit | `AcapellaStudio-<version>-setup.exe` | Run it. Windows may say the publisher is unknown (the installer isn't code-signed yet): choose **More info → Run anyway**. |
-| **Mac** with Apple silicon (M1 or later), macOS 11+ | `AcapellaStudio-<version>.dmg` | Open it and drag **Acapella Studio** into **Applications**. The first time, macOS says it can't check the app (it isn't signed by Apple yet): choose **Done**, then **System Settings → Privacy & Security → Open Anyway**. Allow the microphone when asked. New on Mac, so please [report anything odd](https://github.com/bruhautomation/acapella-studio/issues/new/choose). |
+| **Mac** with Apple silicon (M1 or later), macOS 11+ | `AcapellaStudio-<version>.dmg` | Open it and drag **Acapella Studio** into **Applications**. The first time, macOS says it can't check the app (it isn't signed by Apple): choose **Done**, then **System Settings → Privacy & Security → Open Anyway**. Allow the microphone when asked. (Or use [one line in Terminal](#mac-one-line-in-terminal), which skips the approval.) New on Mac, so please [report anything odd](https://github.com/bruhautomation/acapella-studio/issues/new/choose). |
 
-You don't need anything else: no Python, no Git. Once it's installed, **Help → Check for
-updates…** finds new versions here and installs them for you (on a Mac it opens the new release for
-you to download). Each release also has
-`SHA256SUMS.txt`, a checksum for every file.
+You don't need anything else: no Python, no Git, no GitHub account. Once it's installed,
+Acapella Studio keeps itself up to date: it downloads a new version in the background and
+installs it when you close the app. (**Help → Check for updates automatically** turns that
+off. Version 0.4.0 on a Mac can't do this yet, so download the next version by hand once.)
+Each release also has `SHA256SUMS.txt`, a checksum for every file.
+
+### Mac: one line in Terminal
+
+This installs the newest version into Applications and opens it. Paste it into **Terminal** and press Return:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bruhautomation/acapella-studio/main/packaging/install-mac.sh | bash
+```
 
 ## First steps
 

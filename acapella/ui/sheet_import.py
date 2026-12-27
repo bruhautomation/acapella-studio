@@ -139,8 +139,8 @@ class SheetImportDialog(QDialog):
         if problem:
             self._fail_static(problem)
         elif not audiveris_installed():
-            self.status.setText("Scans and photos need Audiveris in ai\\vendor\\audiveris; PDFs exported from "
-                                "notation software and MusicXML files work without it.")
+            self.status.setText("This copy cannot read scans or photos (Audiveris is not installed). PDFs exported "
+                                "from notation software and MusicXML files work.")
 
     def _fail_static(self, message: str) -> None:
         show_problem(self.status, message, self._engine_found)

@@ -113,6 +113,8 @@ ACTION_TIPS = {
                                     "is sung with its lyrics and added to its track as a take",
     "Command palette...": "Search every command by name and run it, or type a question for Claude (Ctrl+K)",
     "Undo history": "A list of every change you can go back to; click one to return to it",
+    "Set up AI features...": "Download and set up everything the AI features need: AI voices, importing from a "
+                             "recording, Arrange my melody and speaking to the assistant",
     "Talk to Claude": "Open the Claude panel: ask for anything in the song, typed or spoken, and Claude does it "
                       "(each change can be undone)",
     "Check notes against the sheet music...": "Claude reads the PDF and every track as read, lists what "
@@ -151,7 +153,8 @@ ACTION_TIPS = {
     "E&xit": "Close Acapella Studio",
     "What's &new": "What changed in this version of Acapella Studio (the changelog)",
     "Check for &updates...": "Look for a newer Acapella Studio on GitHub; it shows what is new and can install it",
-    "Check for updates automatically": "Look for a newer version once a day when Acapella Studio starts "
+    "Check for updates automatically": "Look for a newer version once a day, download it, and install it when you "
+                                       "close Acapella Studio "
                                        "(only asks GitHub which version is the latest)",
     "&About Acapella Studio": "The version, the licence (free and open source, GNU GPL v3) and what the app is built on",
     # Edit
@@ -1197,6 +1200,8 @@ class MainWindow(QMainWindow):
         self._action(ai_menu, "Make an AI voice...", "", lambda: self._make_ai_voice())
         self._action(ai_menu, "Train an AI voice...", "", lambda: self._train_ai_voice())
         self._action(ai_menu, "Manage AI voices...", "", lambda: self._manage_ai_voices())
+        ai_menu.addSeparator()
+        self._action(ai_menu, "Set up AI features...", "", lambda: self.show_ai_setup())
         ai_menu.addSeparator()
         self._action(ai_menu, "Talk to Claude", "Ctrl+Shift+K", lambda: self._show_assistant())
         self._action(ai_menu, "Check notes against the sheet music...", "",
@@ -3475,6 +3480,14 @@ class MainWindow(QMainWindow):
         from . import diagnostics_ui
 
         diagnostics_ui.report_bug(self)
+
+    def show_ai_setup(self) -> None:
+        """AI > Set up AI features...: download and configure the AI engine (ui/ai_setup_ui.py)."""
+        from . import ai_setup_ui
+
+        if getattr(self, "_ai_setup_dialog", None) is not None:
+            self._ai_setup_dialog.close()
+        self._ai_setup_dialog = ai_setup_ui.show(self)
 
     def _check_for_updates(self) -> None:
         """Help > Check for updates...: ask GitHub now, and say so even when there is nothing new."""

@@ -15,9 +15,9 @@ from acapella.version import __version__           # noqa: E402
 
 DOWNLOADS = """**Download:**
 - **Windows 10 and 11:** `AcapellaStudio-{v}-setup.exe`. It is not code-signed yet, so Windows SmartScreen may warn: choose More info > Run anyway.
-- **Mac with Apple silicon (M1 or later):** `AcapellaStudio-{v}.dmg`. It is not signed by Apple yet: the first time, choose Done, then System Settings > Privacy & Security > Open Anyway.
+- **Mac with Apple silicon (M1 or later):** `AcapellaStudio-{v}.dmg`. Open it and drag Acapella Studio onto Applications. It is not signed by Apple, so the first time, choose Done, then System Settings > Privacy & Security > Open Anyway.
 
-The optional AI engine (about 12 GB, for the tools that listen to singing) is not included."""
+If you already have Acapella Studio, it updates itself. The AI features are set up from inside the app, with one button."""
 
 
 def unwrap(text: str) -> str:

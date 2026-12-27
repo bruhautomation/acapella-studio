@@ -296,6 +296,11 @@ class Preferences:
     #: When the automatic check last ran (seconds since the epoch), and a version the user chose to skip.
     last_update_check: float = 0.0
     skipped_version: str = ""
+    #: The version an automatic update last tried to install: when it did not take, the update is offered in a
+    #: window rather than tried again at every close.
+    update_tried: str = ""
+    #: "Set up AI features" was offered on the first start (ui/ai_setup_ui.py).
+    ai_setup_offered: bool = False
     #: The version that last ran: a newer one shows its changelog once ("What's new").
     last_run_version: str = ""
 

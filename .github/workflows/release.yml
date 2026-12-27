@@ -4,7 +4,8 @@
 # The in-app updater (acapella/core/updates.py) then offers it. If anything fails, nothing is published:
 # fix it, or use "Re-run failed jobs". When GitHub has no Mac free, release-retry.yml tries again by itself.
 #
-# On any other branch, Actions > Release > Run workflow builds and tests the installers without publishing.
+# On any other branch, Actions > Release > Run workflow builds and tests the installers without publishing. It
+# also runs "Set up AI features" for real on both systems (about 6 GB each), which a release does not wait for.
 #
 # The engine needs Steinberg's ASIO SDK headers, which may not be committed (engine/third_party/asiosdk is
 # ignored). The job downloads them from ASIO_SDK_URL: set it as a repository variable if Steinberg moves it.
@@ -94,6 +95,15 @@ jobs:
           if ($app.HasExited) { throw "The app closed by itself: $($app.ExitCode)" }
           Write-Host "The installed app is still running after 45 s: OK"
           Stop-Process -Id $app.Id -Force
+          # an update, as the app runs it when it is closed: same folder, and it does not open the app
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/UPDATE=0' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The update failed: $($p.ExitCode)" }
+          Start-Sleep 5
+          if (Get-Process AcapellaStudio -ErrorAction SilentlyContinue) { throw "The update opened the app" }
+          Write-Host "Updated in place: OK"
+      - name: Read sheet music with the installed app${{ github.ref != 'refs/heads/main' && ', and set up the AI features' || '' }}
+        shell: pwsh
+        run: python packaging/check_packaged.py (Join-Path $env:RUNNER_TEMP "installed/AcapellaStudio.exe") ${{ github.ref != 'refs/heads/main' && '--ai' || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -118,13 +128,27 @@ jobs:
       - name: Build the app and disk image
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt -r packaging/requirements-build.txt pillow
+          python -m pip install -r requirements.txt -r packaging/requirements-build.txt
           python packaging/build_macos.py
       - name: Check the packaged app starts
         run: |
           QT_QPA_PLATFORM=offscreen "dist/Acapella Studio.app/Contents/MacOS/AcapellaStudio" > smoke.log 2>&1 &
           pid=$!; sleep 45
           if kill -0 $pid 2>/dev/null; then echo "App still running after 45 s: OK"; kill $pid; else echo "App exited early"; cat smoke.log; exit 1; fi
+      - name: Read sheet music and update the app${{ github.ref != 'refs/heads/main' && ', and set up the AI features' || '' }}
+        run: python packaging/check_packaged.py "dist/Acapella Studio.app" --update dist/installer/*.dmg ${{ github.ref != 'refs/heads/main' && '--ai' || '' }}
+      - name: Picture of the disk image's window
+        if: ${{ github.ref != 'refs/heads/main' }}
+        continue-on-error: true
+        run: |
+          open dist/installer/*.dmg; sleep 15
+          screencapture -x dmg-window.png
+      - uses: actions/upload-artifact@v7
+        if: ${{ github.ref != 'refs/heads/main' }}
+        continue-on-error: true
+        with:
+          name: dmg-window
+          path: dmg-window.png
       - uses: actions/upload-artifact@v7
         with:
           name: macos

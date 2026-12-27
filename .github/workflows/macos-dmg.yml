@@ -34,7 +34,7 @@ jobs:
       - name: Build the app and disk image
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt -r packaging/requirements-build.txt pillow
+          python -m pip install -r requirements.txt -r packaging/requirements-build.txt
           python packaging/build_macos.py
       - name: Smoke test the packaged app
         run: |
@@ -46,6 +46,8 @@ jobs:
           pid=$!; sleep 45
           if kill -0 $pid 2>/dev/null; then echo "App still running after 45 s: OK"; kill $pid; else echo "App exited early"; cat smoke.log; exit 1; fi
           tail -40 smoke.log
+      - name: Read sheet music and update the app
+        run: python packaging/check_packaged.py "dist/Acapella Studio.app" --update dist/installer/*.dmg
       - uses: actions/upload-artifact@v7
         with:
           name: macos

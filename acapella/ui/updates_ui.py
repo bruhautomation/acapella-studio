@@ -1,10 +1,13 @@
-"""Help > Check for updates, the daily check at start-up, and "What's new" (core/updates.py does the work).
+"""Help > Check for updates, updates that install themselves, and "What's new" (core/updates.py does the work).
 
-A newer release opens one small window: its version, its changelog (the release notes), and what can be
-done here. An installed Windows copy offers **Update now**: download, check the checksum, then close the
-app the normal way (so an unsaved song is asked about first) and run the installer, which starts the new
-version. Elsewhere it offers **Download** (the release page). **Skip this version** stops the automatic
-check offering it again; **Later** just closes.
+By default there is nothing to do: the app looks once a day (at start-up, and while it stays open), downloads a
+newer version in the background, says so in one small window (**Restart now** or **Later**), and installs it when
+it is next closed. "What's new" then shows once in the new version.
+
+Help > Check for updates, or a copy that cannot do that by itself, opens a window with the version, its
+changelog and what can be done here: **Update now** (download, check, close the app the normal way, so an unsaved
+song is asked about first, install, and open the new version), or **Download**, straight from the release's file.
+**Skip this version** stops the automatic check offering it again; **Later** just closes.
 """
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ import time
 import webbrowser
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QMessageBox, QProgressBar, QPushButton,
                                QTextBrowser, QVBoxLayout)
 
@@ -23,7 +27,7 @@ from ..version import __version__
 class _Signals(QObject):
     checked = Signal(object, str)          # Release | None, error text
     progress = Signal(int, int)
-    downloaded = Signal(object, str)       # Path | None, error text
+    downloaded = Signal(object, str)       # core.updates.Prepared | None, error text
 
 
 def _notes_view(markdown: str) -> QTextBrowser:
@@ -65,7 +69,7 @@ class UpdateDialog(QDialog):
             self.go.clicked.connect(self._update_now)
         else:
             self.go = QPushButton("Download...")
-            self.go.setToolTip("Open the release page to download the new version")
+            self.go.setToolTip("Download the new version with your web browser")
             self.go.clicked.connect(self._open_page)
         self.go.setDefault(True)
         buttons.addButton(self.go, QDialogButtonBox.ButtonRole.AcceptRole)
@@ -80,8 +84,9 @@ class UpdateDialog(QDialog):
         lay.addWidget(buttons)
 
     def _open_page(self) -> None:
-        if self.release.page:
-            webbrowser.open(self.release.page)
+        url = self.installer.url if self.installer is not None else self.release.page
+        if url:
+            webbrowser.open(url)
         self.accept()
 
     def _skip(self) -> None:
@@ -95,13 +100,12 @@ class UpdateDialog(QDialog):
         self.bar.show()
         self.bar.setRange(0, 0)
         self.status.setText("Downloading...")
-        release, asset = self.release, self.installer
+        release = self.release
 
         def work():
             try:
-                path = U.download(release, asset, on_progress=lambda d, t: self._signals.progress.emit(d, t),
-                                  cancel=self._cancel)
-                self._signals.downloaded.emit(path, "")
+                ready = U.prepare(release, lambda d, t: self._signals.progress.emit(d, t), self._cancel)
+                self._signals.downloaded.emit(ready, "")
             except Exception as exc:  # noqa: BLE001 - reported in the window
                 self._signals.downloaded.emit(None, str(exc))
 
@@ -113,32 +117,65 @@ class UpdateDialog(QDialog):
             self.bar.setValue(int(1000 * done / total))
             self.status.setText(f"Downloading... {done / 1e6:.0f} of {total / 1e6:.0f} MB")
 
-    def _downloaded(self, path, error: str) -> None:
-        if path is None:
+    def _downloaded(self, ready, error: str) -> None:
+        if ready is None:
             self.bar.hide()
             self.go.setEnabled(True)
             self.status.setText(f"The update could not be downloaded: {error}")
             return
         self.status.setText("Downloaded and checked. Closing Acapella Studio to install it...")
         self.accept()
-        window = self.window_
-        # Close the normal way: a song with unsaved changes is asked about, and a "Cancel" there keeps
-        # the app open and the installer unstarted.
-        if window.close():
-            # The window is gone, so nothing can freeze: Windows may check the installer for
-            # several seconds before it starts, and that was logged as the window not responding.
-            diagnostics.stop_watchdog()
-            try:
-                U.launch_installer(path)
-            except OSError as exc:
-                QMessageBox.warning(None, "Update", f"The installer could not be started: {exc}\n\n{path}")
-        else:
-            QMessageBox.information(window, "Update", "The update is downloaded but not installed, because "
-                                    "Acapella Studio stayed open. Use Help > Check for updates to try again.")
+        restart_into(self.window_, ready)
 
     def reject(self) -> None:
         self._cancel.set()
         super().reject()
+
+
+def restart_into(window, ready: U.Prepared) -> None:
+    """Close the normal way, install, and open the new version. A song with unsaved changes is asked about, and
+    a "Cancel" there keeps the app open and nothing is installed yet."""
+    checker = getattr(window, "update_checker", None)
+    if checker is not None:
+        checker.ready = None                 # not a second time from install_on_close
+    if window.close():
+        # The window is gone, so nothing can freeze: Windows may check the installer for
+        # several seconds before it starts, and that was logged as the window not responding.
+        diagnostics.stop_watchdog()
+        try:
+            U.install(ready, reopen=True)
+        except OSError as exc:
+            QMessageBox.warning(None, "Update", f"The update could not be installed: {exc}\n\n{ready.installer}")
+        return
+    if checker is not None:
+        checker.ready = ready
+    window.statusBar().showMessage("The update is installed when you close Acapella Studio.", 10000)
+
+
+class ReadyDialog(QDialog):
+    """The update is here: restart now, or let it install when the app is closed."""
+
+    def __init__(self, window, ready: U.Prepared) -> None:
+        super().__init__(window)
+        self.setWindowTitle("Update ready")
+        lay = QVBoxLayout(self)
+        text = QLabel(f"<b>Acapella Studio {ready.version} is ready.</b><br><br>It installs by itself when you close "
+                      "the app. Or restart now to use it right away.")
+        text.setWordWrap(True)
+        text.setMinimumWidth(360)
+        lay.addWidget(text)
+        buttons = QDialogButtonBox()
+        self.now = QPushButton("Restart now")
+        self.now.setToolTip("Close Acapella Studio (asking about unsaved changes first), install the new version "
+                            "and open it")
+        self.now.clicked.connect(lambda: (self.accept(), restart_into(window, ready)))
+        buttons.addButton(self.now, QDialogButtonBox.ButtonRole.AcceptRole)
+        later = QPushButton("Later")
+        later.setToolTip("Keep working. The new version is installed when you close Acapella Studio")
+        later.setDefault(True)
+        later.clicked.connect(self.reject)
+        buttons.addButton(later, QDialogButtonBox.ButtonRole.RejectRole)
+        lay.addWidget(buttons)
 
 
 class UpdateChecker(QObject):
@@ -149,6 +186,12 @@ class UpdateChecker(QObject):
         self.window_ = window
         self._signals = _Signals()
         self._signals.checked.connect(self._checked)
+        self._signals.downloaded.connect(self._ready)
+        #: The update that installs when the app closes, and whether the computer is shutting down (then it
+        #: waits: an installer cut off half way would leave no working app).
+        self.ready: U.Prepared | None = None
+        self.shutting_down = False
+        self._fetching = False
         self._manual = False
         self._busy = False
         self.dialog: UpdateDialog | None = None
@@ -184,8 +227,60 @@ class UpdateChecker(QObject):
             return
         if not self._manual and release.version == prefs.skipped_version:
             return
+        if not self._manual and prefs.update_tried != release.version and U.can_install_quietly():
+            self._fetch(release)
+            return
         self.dialog = UpdateDialog(self.window_, release)
         self.dialog.show()
+
+    def _fetch(self, release: U.Release) -> None:
+        """Download the update in the background; nothing is said until it is ready (or at all, if it fails: the
+        next check tries again)."""
+        if self._fetching or self.ready is not None:
+            return
+        self._fetching = True
+
+        def work():
+            try:
+                self._signals.downloaded.emit(U.prepare(release), "")
+            except Exception as exc:  # noqa: BLE001 - logged
+                self._signals.downloaded.emit(None, str(exc))
+
+        threading.Thread(target=work, name="acapella-update-fetch", daemon=True).start()
+
+    def _ready(self, ready, error: str) -> None:
+        self._fetching = False
+        if ready is None:
+            diagnostics.log.warning("the update could not be downloaded: %s", error)
+            self.window_.studio.prefs.last_update_check = 0.0       # try again at the next start
+            self.window_.studio.prefs.save()
+            return
+        self.ready = ready
+        self._announce()
+
+    def _announce(self) -> None:
+        if self.ready is None:
+            return
+        if self.window_.studio.recording or self.window_.studio.playback.playing:
+            QTimer.singleShot(5000, self._announce)       # never over a take
+            return
+        self.dialog = ReadyDialog(self.window_, self.ready)
+        self.dialog.show()
+
+
+def install_on_close(window) -> None:
+    """The app has closed: install the update that is ready, if any, without opening the app again."""
+    checker = getattr(window, "update_checker", None)
+    ready = getattr(checker, "ready", None)
+    prefs = window.studio.prefs
+    if ready is None or checker.shutting_down or not getattr(prefs, "check_updates", True):
+        return
+    prefs.update_tried = ready.version
+    prefs.save()
+    try:
+        U.install(ready, reopen=False)
+    except OSError:
+        diagnostics.log.exception("the update could not be installed")
 
 
 def install(window) -> UpdateChecker:
@@ -193,8 +288,19 @@ def install(window) -> UpdateChecker:
     checker = UpdateChecker(window)
     window.update_checker = checker
     prefs = window.studio.prefs
-    if getattr(prefs, "check_updates", True) and time.time() - getattr(prefs, "last_update_check", 0.0) > U.CHECK_EVERY:
-        QTimer.singleShot(8000, lambda: checker.check(manual=False))
+
+    def check_if_due() -> None:
+        if getattr(prefs, "check_updates", True) and checker.ready is None \
+                and time.time() - getattr(prefs, "last_update_check", 0.0) > U.CHECK_EVERY:
+            checker.check(manual=False)
+
+    QTimer.singleShot(8000, check_if_due)
+    checker.timer = QTimer(checker)            # for a copy that is left open for days
+    checker.timer.timeout.connect(check_if_due)
+    checker.timer.start(3600 * 1000)
+    app = QGuiApplication.instance()
+    if app is not None:
+        app.commitDataRequest.connect(lambda *_: setattr(checker, "shutting_down", True))
     QTimer.singleShot(1500, lambda: show_whats_new_once(window))
     return checker
 

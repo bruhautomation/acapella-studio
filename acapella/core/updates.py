@@ -6,12 +6,16 @@ the app, and its assets are the installers plus ``SHA256SUMS.txt`` (``<sha256>  
 as ``sha256sum`` writes it; packaging/build_windows.py writes it beside the installer).
 
 What happens with a newer release:
-  * Windows, installed copy: the installer is downloaded, checked against SHA256SUMS.txt (refused when it
-    does not match, or when there is no checksum), and run with ``/SILENT /UPDATE=1`` once the app has
-    closed normally -- the usual "save changes?" question first, so no work is lost. The installer
-    keeps the install folder and starts the new version (packaging/acapella_studio.iss).
-  * Anywhere else (a Mac, Linux, running from source): the app says what is new and opens the release
-    page; from source, ``git pull`` does it.
+  * An installed copy downloads it (:func:`prepare`), checks it against SHA256SUMS.txt (refused when it does
+    not match, or when there is no checksum) and installs it once the app has closed normally -- the usual
+    "save changes?" question first, so no work is lost (:func:`install`). By default that happens by itself:
+    the download in the background, the installing when the app is next closed (ui/updates_ui.py).
+      - Windows: the installer runs silently, keeping the install folder (packaging/acapella_studio.iss).
+      - Mac: the new app is copied out of the disk image beside the old one while the app still runs, and a
+        small script swaps the two when it has closed. What the app downloads itself is not quarantined, so
+        macOS does not ask for "Open Anyway" again.
+  * Anywhere else (Linux, running from source, a Mac app outside a folder it can write to): the app says what
+    is new and opens the download; from source, ``git pull`` does it.
 
 Nothing is sent but an anonymous request for the latest release; prefs.check_updates turns the automatic
 check off (Help > Check for updates still works).
@@ -133,10 +137,46 @@ def check(fetch: Callable[[str], bytes] = _get) -> Release | None:
     return release if release is not None and is_newer(release.tag) else None
 
 
+def mac_bundle() -> Path | None:
+    """The .app this copy runs from (None when it is not a Mac app)."""
+    if sys.platform != "darwin" or not getattr(sys, "frozen", False):
+        return None
+    return next((p for p in Path(sys.executable).resolve().parents if p.suffix == ".app"), None)
+
+
+def mac_needs_moving(bundle: Path | None = None) -> bool:
+    """The app was opened from the disk image, or macOS runs it from a read-only copy because it was never
+    moved out of Downloads: it is not installed, and cannot be updated, where it is."""
+    bundle = bundle or mac_bundle()
+    return bundle is not None and ("/AppTranslocation/" in str(bundle) or str(bundle).startswith("/Volumes/"))
+
+
 def can_install_itself() -> bool:
-    """Whether this copy can update itself: an installed Windows build (a source checkout updates with git,
-    and the Mac build has not been tested installing over itself)."""
-    return sys.platform == "win32" and bool(getattr(sys, "frozen", False))
+    """Whether this copy can update itself: an installed Windows build, or a Mac app in a folder this user can
+    write to (a source checkout updates with git)."""
+    if not getattr(sys, "frozen", False):
+        return False
+    if sys.platform == "win32":
+        return True
+    bundle = mac_bundle()
+    return bundle is not None and not mac_needs_moving(bundle) and os.access(bundle.parent, os.W_OK) \
+        and os.access(bundle, os.W_OK)
+
+
+def can_install_quietly() -> bool:
+    """Whether it can do so without Windows asking for an administrator (a copy installed for all users)."""
+    if not can_install_itself():
+        return False
+    return sys.platform != "win32" or _writable(Path(sys.executable).resolve().parent)
+
+
+def _writable(folder: Path) -> bool:
+    # os.access says yes to Program Files on Windows, so try
+    try:
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
 
 
 def expected_sha256(release: Release, asset: Asset, fetch: Callable[[str], bytes] = _get) -> str:
@@ -159,6 +199,8 @@ def download(release: Release, asset: Asset, dest_dir: Path | None = None,
     dest_dir = Path(dest_dir or tempfile.mkdtemp(prefix="acapella-update-"))
     dest_dir.mkdir(parents=True, exist_ok=True)
     path = dest_dir / Path(asset.name).name
+    if path.exists() and _sha256(path) == want:
+        return path                       # downloaded earlier, but the app was not closed since
     digest = hashlib.sha256()
     request = urllib.request.Request(asset.url, headers={"User-Agent": USER_AGENT})
     try:
@@ -188,20 +230,175 @@ def download(release: Release, asset: Asset, dest_dir: Path | None = None,
     return path
 
 
-def installer_command(installer: Path) -> list[str]:
-    """How the downloaded Windows installer is run: with a progress window but no questions, keeping the
-    install folder, and starting the new version when it is done (/UPDATE=1, see acapella_studio.iss)."""
-    return [str(installer), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"]
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
-def launch_installer(installer: Path) -> None:
+def updates_dir() -> Path:
+    from .prefs import settings_dir
+
+    return settings_dir() / "updates"
+
+
+def tidy_downloads(keep: str = "") -> None:
+    """Delete installers of updates that are done with (all but the file named ``keep``)."""
+    try:
+        for f in updates_dir().iterdir():
+            if f.is_file() and f.name != keep:
+                f.unlink()
+    except OSError:
+        pass
+
+
+@dataclass
+class Prepared:
+    """An update that is downloaded and checked, and only waits for the app to close."""
+    version: str
+    installer: Path                       # the Windows installer, or the Mac disk image
+    app: Path | None = None               # Mac: the new app, beside the one it will replace
+
+
+def prepare(release: Release, on_progress: Callable[[int, int], None] | None = None,
+            cancel: threading.Event | None = None) -> Prepared:
+    """Download and check the update; on a Mac, also unpack it (blocking: call from a worker thread)."""
+    asset = release.installer()
+    if asset is None:
+        raise UpdateError("This release has nothing to install on this computer.")
+    tidy_downloads(keep=asset.name)
+    path = download(release, asset, updates_dir(), on_progress, cancel)
+    bundle = mac_bundle()
+    return Prepared(release.version, path, stage_mac_app(path, bundle, release.version) if bundle else None)
+
+
+def install(prepared: Prepared, reopen: bool = True) -> None:
+    """Install a prepared update. Call it when the app is closing: a separate process does the work once this
+    one has ended, and opens the new version when ``reopen``."""
+    import subprocess
+
+    bundle = mac_bundle()
+    if bundle is not None and prepared.app is not None:
+        subprocess.Popen(mac_swap_command(prepared.app, bundle, reopen), close_fds=True,  # noqa: S603
+                         start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+        return
+    launch_installer(prepared.installer, reopen)
+
+
+def installer_command(installer: Path, reopen: bool = True) -> list[str]:
+    """How the downloaded Windows installer is run: no questions, keeping the install folder. With ``reopen`` a
+    progress window shows and the new version starts when it is done (/UPDATE=1, see acapella_studio.iss);
+    without, the user has closed the app and sees nothing."""
+    quiet = ["/SILENT"] if reopen else ["/VERYSILENT"]
+    return [str(installer), *quiet, "/SUPPRESSMSGBOXES", "/NORESTART", f"/UPDATE={int(reopen)}"]
+
+
+def launch_installer(installer: Path, reopen: bool = True) -> None:
     """Start the installer, detached, so it carries on after this app has closed."""
     import subprocess
 
     flags = 0
     if sys.platform == "win32":
         flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP   # type: ignore[attr-defined]
-    subprocess.Popen(installer_command(installer), close_fds=True, creationflags=flags)  # noqa: S603
+    subprocess.Popen(installer_command(installer, reopen), close_fds=True, creationflags=flags)  # noqa: S603
+
+
+# -- the Mac ---------------------------------------------------------------------------------------
+BUNDLE_ID = "io.github.bruhautomation.acapellastudio"
+
+
+def _tool(*command: str) -> bytes:
+    import subprocess
+
+    done = subprocess.run(command, capture_output=True, timeout=600)  # noqa: S603
+    if done.returncode != 0:
+        raise UpdateError(f"{Path(command[0]).name} failed: {done.stderr.decode('utf-8', 'replace').strip()[-300:]}")
+    return done.stdout
+
+
+def stage_mac_app(dmg: Path, bundle: Path, version: str) -> Path:
+    """Copy the app out of ``dmg`` to a hidden folder beside ``bundle`` (the same disk, so the swap is two
+    renames), and check that it is this app, that version, and intact."""
+    import plistlib
+    import shutil
+
+    staged = bundle.parent / f".{bundle.stem} {version}.app"
+    mount = Path(tempfile.mkdtemp(prefix="acapella-dmg-"))
+    _tool("/usr/bin/hdiutil", "attach", str(dmg), "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", str(mount))
+    try:
+        new = next(iter(sorted(mount.glob("*.app"))), None)
+        if new is None:
+            raise UpdateError("The downloaded disk image holds no app.")
+        shutil.rmtree(staged, ignore_errors=True)
+        _tool("/usr/bin/ditto", str(new), str(staged))
+    finally:
+        try:
+            _tool("/usr/bin/hdiutil", "detach", str(mount), "-force")
+            mount.rmdir()
+        except (UpdateError, OSError):
+            pass
+    try:
+        info = plistlib.loads((staged / "Contents" / "Info.plist").read_bytes())
+        if info.get("CFBundleIdentifier") != BUNDLE_ID or info.get("CFBundleShortVersionString") != version:
+            raise UpdateError("The downloaded app is not the expected version.")
+        _tool("/usr/bin/codesign", "--verify", "--deep", str(staged))
+    except (UpdateError, OSError, ValueError):
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+    return staged
+
+
+#: $1 this process, $2 the new app, $3 the installed app, $4 "1" to open it. The old app is put back if the new
+#: one cannot take its place.
+MAC_SWAP = """
+i=0
+while kill -0 "$1" 2>/dev/null; do i=$((i+1)); [ $i -gt 600 ] && exit 1; sleep 0.2; done
+old="$3.old"
+rm -rf "$old"
+mv "$3" "$old" || exit 1
+if mv "$2" "$3"; then rm -rf "$old"; else mv "$old" "$3"; fi
+[ "$4" = 1 ] && /usr/bin/open "$3"
+exit 0
+"""
+
+
+def mac_swap_command(staged: Path, bundle: Path, reopen: bool, pid: int | None = None) -> list[str]:
+    return ["/bin/sh", "-c", MAC_SWAP, "acapella-update", str(pid or os.getpid()), str(staged), str(bundle),
+            str(int(reopen))]
+
+
+def move_to_applications(bundle: Path | None = None) -> Path:
+    """Copy this app into Applications (the user's own when they may not write to the shared one) and return
+    where it went. --noqtn: the user has already told macOS to open this app, so the copy does not ask again."""
+    import shutil
+
+    bundle = bundle or mac_bundle()
+    if bundle is None:
+        raise UpdateError("This is not a Mac app.")
+    folder = Path("/Applications")
+    if not os.access(folder, os.W_OK):
+        folder = Path.home() / "Applications"
+        folder.mkdir(exist_ok=True)
+    target, new = folder / "Acapella Studio.app", folder / ".Acapella Studio.new.app"
+    shutil.rmtree(new, ignore_errors=True)
+    _tool("/usr/bin/ditto", "--noqtn", str(bundle), str(new))
+    if target.exists():
+        shutil.rmtree(target)
+    new.replace(target)
+    return target
+
+
+def open_mac_app(app: Path) -> None:
+    """Open ``app`` once this copy has closed."""
+    import subprocess
+
+    script = 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; /usr/bin/open "$2"'
+    subprocess.Popen(["/bin/sh", "-c", script, "acapella-open", str(os.getpid()), str(app)],  # noqa: S603
+                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
 
 
 # -- the changelog shipped with the app -----------------------------------------------------------

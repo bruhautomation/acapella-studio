@@ -19,8 +19,8 @@ ABOUT_TEXT = (
     "<p><b>Free and open source.</b> Copyright © 2026 BRUH Automation. Acapella Studio is free software: you can use it, share it and change "
     "it under the terms of the GNU General Public License, version 3. It comes with no warranty.</p>"
     "<p>Built on Qt (PySide6), Tracktion Engine and JUCE, librosa, and other open-source projects listed "
-    "in the third-party notices. The optional AI engine adds PyTorch and open voice and transcription "
-    "models; Claude (by Anthropic) and ElevenLabs are optional online services you connect yourself.</p>"
+    "in the third-party notices. Scans of sheet music are read by Audiveris (AGPL) with Tesseract. The optional AI features add PyTorch "
+    "and open voice and transcription models; Claude (by Anthropic) and ElevenLabs are optional online services you connect yourself.</p>"
 )
 
 

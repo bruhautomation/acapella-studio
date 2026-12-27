@@ -1,2 +1,4 @@
 pyinstaller>=6.11
 pyinstaller-hooks-contrib>=2024.10
+uv>=0.9
+dmgbuild>=1.6; sys_platform == "darwin"

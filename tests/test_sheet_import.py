@@ -72,6 +72,17 @@ def test_musicxml_becomes_parts_with_notes_ties_and_lyrics(tmp_path):
     assert studio.project.score.key_root == 2  # D
 
 
+def test_a_pdf_is_read_by_the_app_itself_without_the_ai_engine(tmp_path, monkeypatch):
+    """tests/data/sheet.pdf (engraved by LilyPond from sheet.ly): two parts, read from the drawing."""
+    from acapella.core import from_recording as FR
+
+    monkeypatch.setattr(FR, "AI_DIR", tmp_path / "no engine here")
+    assert FR.builtin_reader()
+    run = run_sheet(Path(__file__).parent / "data" / "sheet.pdf", tmp_path / "out")
+    assert run.result["method"] == "vector"
+    assert [(p["name"], p["notes"]) for p in run.result["parts"]] == [("Soprano", 7), ("Bass", 4)]
+
+
 def test_an_unknown_file_type_is_refused_clearly(tmp_path):
     from acapella.core.from_recording import EngineError
 
@@ -107,6 +118,7 @@ def test_an_engraved_pdf_is_read_exactly_from_its_vector_music(tmp_path):
         assert got == want, part.name
 
 
+@pytest.mark.skipif(not (CORPUS / "15_repeats_endings_verses").is_dir(), reason="no PDF corpus")
 @pytest.mark.parametrize("engraver", ["musescore", "lilypond"])
 def test_repeats_come_in_written_out_as_sung_with_each_verse_on_its_pass(tmp_path, engraver):
     """Bars 1 |: 2 3 [1. 4 :| [2. 5 6 7 8, two verses inside the repeat: the song arrives as it is sung --

@@ -58,6 +58,27 @@ are in [../development.md](../development.md).
 **The writing and AI tools** (Co-writer, Arrange my melody, AI voices, Beat Box, Practice)
 have their own illustrated guide for singers: [writing-and-ai-tools.md](writing-and-ai-tools.md).
 
+### Setting up the AI features
+
+AI voices, **Import from a recording**, listening in Arrange my melody and speaking to the
+assistant use AI models that run on your own computer. The first time you start Acapella Studio
+it offers to set them up; later, it's **AI > Set up AI features...**
+
+Press **Set up AI features** and that's all: it downloads everything and checks that it works.
+It is 6 to 9 GB, so it takes a while. Keep working meanwhile (the status bar shows how far it
+is). If you close the app or lose the internet, it carries on the next time. **Stop** keeps what
+was downloaded. No account is needed, and once it's set up it works offline. A Mac needs macOS 14
+or later. It's faster with an NVIDIA graphics card or on a Mac with Apple silicon.
+
+### Updates
+
+Acapella Studio looks for a new version once a day, downloads it in the background, and installs
+it when you close the app. When one is ready, a small window offers **Restart now** if you want
+it right away. It never appears while you record or play. **Help > Check for updates...** looks
+right now, and **Help > Check for updates automatically** turns the daily check off.
+
+### Where to start
+
 **New here? Press F1** (or choose **Help > Learn Acapella Studio**) for hands-on lessons, or
 **Help > Quick tour** for a quick tour of the window, which also opens by itself the first time you
 start Acapella Studio. **Help >
@@ -405,8 +426,8 @@ bass is the most reliable part. Inner voices (alto, tenor) are the hardest,
 because they are the hardest to pull apart. Treat the result as a first draft to
 correct by ear, which is what the SOURCE slider is for.
 
-The engine lives in `ai\` with its own Python environment and models (about
-12 GB in all, 5 GB of it models; it works offline). See `ai\README.md`.
+This uses the AI features. If they aren't set up yet, choose **AI > Set up AI
+features...** and press the button: see [Setting up the AI features](#setting-up-the-ai-features).
 
 ### Audio setup — do this once
 

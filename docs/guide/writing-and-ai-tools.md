@@ -55,8 +55,8 @@ This trips a lot of people up, so it is worth saying once:
   things like "use richer chords in the chorus", and the engine still writes the
   parts. Use it when the engine did not understand what you typed.
 - **The AI voice** (singing parts in your voice) and **reading a recording into
-  notes** use Acapella Studio's **AI engine**, a separate download that runs on your graphics
-  card. If it is missing, Acapella Studio says so and offers *Locate the AI engine*.
+  notes** use AI models that run on your own computer. **AI > Set up AI features...**
+  downloads them and sets them up with one button.
 
 ![The Song menu](img/song_menu.png)
 
@@ -383,7 +383,7 @@ they came from and fix the pitches and lyrics you tick.
 **Do I need internet or a Claude account?** Not for the Co-writer, the arranging, the Beat
 Box, Practice or the Pitch editor. Only for the *Ask Claude* buttons and Talk to Claude.
 
-**Do I need the AI engine?** Only to hear a recording as notes (step 2 of Arrange my melody,
+**Do I need the AI features set up?** Only to hear a recording as notes (step 2 of Arrange my melody,
 Import from a recording) and for AI voices.
 
 **My melody's rhythm changed after Arrange my melody.** *Restyle my melody too* was ticked on

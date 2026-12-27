@@ -3,6 +3,25 @@
 What changed in each version of Acapella Studio, newest first. The app shows a version's section in
 **Help > What's new**, once after an update, and the release notes on GitHub carry the same text.
 
+## 0.5.0 (2026-12-27)
+
+**AI features with one button.** **AI > Set up AI features** downloads and configures everything for AI voices,
+importing from a recording, Arrange my melody and speaking to the assistant. You choose nothing and need no
+account. It downloads 6 to 9 GB, you can keep working meanwhile, and if it is cut off it carries on where it
+stopped. Acapella Studio offers it once, the first time it starts.
+
+**Reads sheet music right away.** PDFs, MusicXML, scans and photos of music: the readers are now part of the app.
+
+**Updates install themselves.** Acapella Studio downloads a new version in the background and installs it when you
+close the app, on Mac as well as Windows. It never interrupts a recording, and nobody needs a GitHub account. Turn
+it off with Help > Check for updates automatically.
+
+**Easier to install on a Mac.** The disk image opens as a window that shows what to do: drag Acapella Studio onto
+Applications, and approve it the first time. If you open the app straight from the download, it offers to install
+itself. macOS may ask for the microphone once more after this update, and then remembers.
+
+If you have 0.4.0 on a Mac, download this version by hand one last time. After that, updates come by themselves.
+
 ## 0.4.0 (2026-12-26)
 
 **Simple and Advanced modes.** A switch at the right end of the header. Simple, the default, shows what you
