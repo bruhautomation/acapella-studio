@@ -3,7 +3,8 @@
     python packaging/check_packaged.py <AcapellaStudio.exe | Acapella Studio.app> [--ai] [--update <dmg>]
 
   * reads a PDF of sheet music, then a picture of the same page, with only what ships in the app
-  * --ai      "Set up AI features", for real (downloads about 6 GB), into a scratch folder
+  * --ai      "Set up AI features", for real (downloads about 6 GB), into a scratch folder, then the demo song's
+              singers are separated and written down as notes, and an AI voice is made from one and sings
   * --update  Mac: replaces a copy of the app with the one in the disk image, as an update does
 """
 from __future__ import annotations
@@ -61,6 +62,50 @@ def set_up_ai(internal: Path) -> None:
         raise SystemExit(f"The engine is there but cannot be used: {FR.engine_problem()}")
 
 
+def use_ai(scratch: Path) -> None:
+    import numpy as np
+    import soundfile as sf
+
+    from acapella.core import ai_voice as AV, from_recording as FR
+
+    def timed(what: str, start: float) -> None:
+        print(f"{what}, {time.time() - start:.0f} s", flush=True)
+
+    voices = {}
+    for name in ("lead-1", "high-harmony", "low-harmony", "bass"):
+        sound, rate = sf.read(ROOT / "acapella" / "demo_audio" / f"{name}.ogg", always_2d=True)
+        voices[name] = sound.mean(axis=1)
+    # the 12 seconds where the quietest of them sings the most
+    step, length = rate, 12 * rate
+    count = min(map(len, voices.values()))
+    begin = max(range(0, count - length, step),
+                key=lambda i: min(np.abs(v[i:i + length]).mean() for v in voices.values()))
+    voices = {name: v[begin:begin + length] for name, v in voices.items()}
+    song, lead = scratch / "song.wav", scratch / "lead.wav"
+    sf.write(song, sum(voices.values()) / 4, rate)
+    sf.write(lead, voices["lead-1"], rate)
+
+    start = time.time()
+    result = FR.run_engine(song, scratch / "parts").result
+    timed(f"Separated and written down: {[(p['name'], p.get('notes')) for p in result['parts']]}", start)
+    if sum(bool(p.get("notes")) for p in result["parts"]) < 4:
+        raise SystemExit("The singers were not separated")
+
+    start = time.time()
+    AV.build_voice(lead, "Test")
+    timed("Made a voice", start)
+    start = time.time()
+    job = scratch / "job.json"
+    job.write_text(json.dumps({"voice": "Test", "steps": 8, "parts": [{"name": "Alto", "words": "lyrics", "notes": [
+        [0.2, 1.0, 62, "Sing"], [1.0, 1.8, 64, "with"], [1.8, 3.0, 66, "me"]]}]}), encoding="utf-8")
+    run = FR.run_ai("core.voice_cli", job, scratch / "sung", before=["sing"])
+    sung, rate = sf.read(run.out_dir / run.result["parts"][0]["file"], always_2d=True)
+    level = float(np.sqrt(np.mean(sung ** 2)))
+    timed(f"Sang {len(sung) / rate:.1f} s at level {level:.3f}", start)
+    if not 0.01 < level < 1:
+        raise SystemExit("The AI voice sang nothing")
+
+
 def update_mac(app: Path, dmg: Path, scratch: Path) -> None:
     from acapella.core import updates as U
     from acapella.version import __version__
@@ -100,6 +145,7 @@ def main() -> int:
             update_mac(app, args.update.resolve(), scratch)
         if args.ai:
             set_up_ai(internal)
+            use_ai(scratch)
         if mac:
             check_signature(app)            # using the app must not change it
     return 0
