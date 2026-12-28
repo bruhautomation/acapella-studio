@@ -16,6 +16,12 @@ pedalboard>=0.9.12      # JUCE-backed FX + Rubber Band time/pitch + VST3 host
 # --- score ---
 mido>=1.3.2             # MIDI file parsing / tempo map / markers
 
+# --- sheet music (File > Import sheet music; the reader is ai/core/omr.py) ---
+music21>=9.1            # MusicXML
+pymupdf>=1.24           # PDF drawing and text
+freetype-py>=2.4        # music-font outlines
+pillow>=10.0
+
 # --- UI ---
 PySide6>=6.6            # Qt 6
 pyqtgraph>=0.13.3       # fast waveform / pitch-curve plotting

@@ -2,6 +2,8 @@
 
 This folder is the AI side of Acapella Studio, with its own Python environment (`.venv`, PyTorch) and models (`models\`, about 5 GB). Everything runs on this PC: nothing is downloaded or uploaded while you use it, and no accounts are needed.
 
+**To use the AI features you don't need this page:** in Acapella Studio, choose **AI > Set up AI features**. The rest is for working on the engine.
+
 It does two jobs:
 
 1. **The transcription engine behind Acapella Studio's _File → Import from a recording..._** The DAW runs it as a separate process (`core\ensemble.py`). You never start it yourself.
@@ -47,7 +49,7 @@ Weakest spots: the alto and tenor (they are hardest to separate), and note start
 `core\omr.py`: sheet music in, one MIDI track per part out. It backs Acapella Studio's **File → Import sheet music**.
 
 - **MusicXML / .mxl:** converted directly, exactly.
-- **PDF / images:** read by **Audiveris 5.11**, which lives in `vendor\audiveris` with its own Java; nothing is installed system-wide. Tesseract's English data in `vendor\audiveris\tessdata` reads lyrics and part names.
+- **PDF / images:** read by **Audiveris 5.11**, which the installers include (`packaging\extras.py`); from source it lives in `vendor\audiveris`, with its own Java. Tesseract's English data in its `tessdata` folder reads lyrics and part names.
 - **Clean-up after Audiveris:**
   - Pages larger than A4 are scaled down to fit, since Audiveris skips anything over 20 megapixels.
   - Parts that Audiveris split up (because of hidden staves or labels that change from page to page) are rejoined, matching each system's staves to the full layout.

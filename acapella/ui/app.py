@@ -129,12 +129,27 @@ def main(argv: list[str] | None = None) -> int:
         updates_ui.install(window)          # the daily update check, and "What's new" after an update
     except Exception:  # noqa: BLE001 - never stop the app from starting
         diagnostics.log.exception("update check not started")
+    try:
+        from . import ai_setup_ui, mac_install
+
+        ai_setup_ui.install(window)
+        mac_install.offer(window)
+    except Exception:  # noqa: BLE001 - never stop the app from starting
+        diagnostics.log.exception("the first-start offers were not shown")
     if not getattr(window.studio.prefs, "tour_seen", False):
         from PySide6.QtCore import QTimer
 
         QTimer.singleShot(1200, window.show_tour)      # the first time: what everything is for
     try:
-        return app.exec()
+        code = app.exec()
+        try:
+            from . import ai_setup_ui, updates_ui
+
+            ai_setup_ui.job().close()
+            updates_ui.install_on_close(window)     # an update that came down while the app was open
+        except Exception:  # noqa: BLE001 - the app is closing, and must close
+            diagnostics.log.exception("closing the updater and the AI set-up")
+        return code
     finally:
         offload.shutdown()
         diagnostics.mark_clean_exit()

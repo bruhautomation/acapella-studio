@@ -39,18 +39,31 @@ APP_DIR = Path(__file__).resolve().parents[2]
 #: Written into a packaged app by packaging/build_windows.py: the ai/ folder of the source tree it was
 #: built from, so a copy installed on the machine that built it finds the engine already there.
 BUILT_FROM_FILE = "ai_location.txt"
-#: The engine's size on disk (its Python environment with PyTorch, plus the models), to tell the user.
-ENGINE_SIZE_TEXT = "about 12 GB"
+#: Marks an engine folder whose installation has not finished.
+SETTING_UP = "setting-up"
+#: main.py runs the sheet-music reader, instead of opening a window, when it is started with this flag.
+SHEET_FLAG = "--sheet-reader"
+
+
+def setup_dir() -> Path:
+    """Where "Set up AI features" (core/ai_setup.py) puts the engine: this user's own data folder, never the
+    app's, so updating or reinstalling the app keeps the gigabytes already downloaded."""
+    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA") and not os.environ.get("ACAPELLA_CONFIG_DIR"):
+        return Path(os.environ["LOCALAPPDATA"]) / "Acapella Studio AI"      # not the roaming profile: it is huge
+    from .prefs import settings_dir
+
+    return settings_dir() / "ai"
 
 
 def _is_engine(folder: Path) -> bool:
-    return (folder / "core").is_dir() and (folder / ".venv").is_dir()
+    # SETTING_UP: an installation that has not finished (core/ai_setup.py) is not an engine yet
+    return (folder / "core").is_dir() and (folder / ".venv").is_dir() and not (folder / SETTING_UP).exists()
 
 
 def ai_candidates() -> list[Path]:
     """Where the ai/ engine may be, in order: ACAPELLA_AI_DIR, the folder chosen in the app (preferences),
-    ai/ in the source tree (running from source), ai beside AcapellaStudio.exe (an installed copy), and the
-    source tree a packaged app was built from."""
+    the one "Set up AI features" installed, ai/ in the source tree (running from source), ai beside
+    AcapellaStudio.exe (an installed copy), and the source tree a packaged app was built from."""
     out: list[Path] = []
     # STRATA_AI_DIR: the same, from while the app was called Strata
     env = (os.environ.get("ACAPELLA_AI_DIR") or os.environ.get("STRATA_AI_DIR") or "").strip()
@@ -64,6 +77,7 @@ def ai_candidates() -> list[Path]:
             out.append(Path(chosen))
     except Exception:  # noqa: BLE001 - damaged preferences must not stop the app starting
         pass
+    out.append(setup_dir())
     out.append(APP_DIR / "ai")
     if getattr(sys, "frozen", False):
         out.append(Path(sys.executable).resolve().parent / "ai")
@@ -115,12 +129,9 @@ def use_ai_dir(folder: str | Path) -> None:
 
 
 def not_installed_message() -> str:
-    """What to say when the engine cannot be found: in a packaged app it is not in the installer at all."""
+    """What to say when the engine cannot be found."""
     if getattr(sys, "frozen", False):
-        return ("The AI engine is not installed. It is a separate download "
-                f"({ENGINE_SIZE_TEXT}: PyTorch and the voice models), so it is not in the Acapella Studio installer. "
-                "If you have it, choose its ai folder with Locate the AI engine, or put it in "
-                f"{Path(sys.executable).resolve().parent / 'ai'}.")
+        return "The AI engine is not installed yet. Acapella Studio can download and set it up for you."
     return f"The AI engine is not installed (expected {engine_python()})."
 
 ROLE_FOR = {
@@ -176,8 +187,34 @@ def run_engine(audio: str | Path, out_dir: str | Path,
     return run_ai("core.ensemble", audio, out_dir, on_progress, cancel)
 
 
+def builtin_reader() -> bool:
+    """Whether the app can read sheet music by itself. The reader (ai/core/omr.py) needs a few small
+    libraries but none of the AI engine, so an installed app carries it (packaging/acapella_studio.spec)."""
+    import importlib.util
+
+    if not (APP_DIR / "ai" / "core" / "omr.py").exists():
+        return False
+    return all(importlib.util.find_spec(name) is not None for name in ("music21", "pymupdf", "freetype"))
+
+
+def audiveris_dir() -> Path:
+    """The folder with Audiveris and its tessdata, for scans and photos: the installed app's own copy, else
+    the AI engine's."""
+    own = APP_DIR / "audiveris"
+    return own if own.is_dir() else AI_DIR / "vendor" / "audiveris"
+
+
+def _reader_command() -> list[str]:
+    """This app, run as the sheet-music reader (main.py)."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, SHEET_FLAG]
+    return [sys.executable, str(APP_DIR / "main.py"), SHEET_FLAG]
+
+
 def sheet_problem() -> str | None:
     """Why sheet-music import cannot run, or None if it can."""
+    if builtin_reader():
+        return None
     if not engine_python().exists():
         return not_installed_message()
     if not (AI_DIR / "core" / "omr.py").exists():
@@ -186,9 +223,8 @@ def sheet_problem() -> str | None:
 
 
 def audiveris_installed() -> bool:
-    """Audiveris (for scans and photos of music) beside the engine: the Windows build, a macOS app bundle,
-    or a Linux install."""
-    base = AI_DIR / "vendor" / "audiveris"
+    """Audiveris (for scans and photos of music): the Windows build, a macOS app bundle, or a Linux install."""
+    base = audiveris_dir()
     return any(p.exists() for p in (base / "Audiveris" / "Audiveris.exe", base / "Audiveris.app",
                                     base / "Audiveris" / "bin" / "Audiveris", base / "bin" / "Audiveris"))
 
@@ -200,6 +236,12 @@ def run_sheet(score: str | Path, out_dir: str | Path,
     problem = sheet_problem()
     if problem:
         raise EngineError(problem)
+    if builtin_reader():
+        from .prefs import settings_dir
+
+        env = {"ACAPELLA_AI_DATA": str(settings_dir() / "reader"), "ACAPELLA_AUDIVERIS": str(audiveris_dir())}
+        return _run_tool([*_reader_command(), str(score), "-o", str(out_dir)], APP_DIR, out_dir, on_progress,
+                         cancel, env)
     return run_ai("core.omr", score, out_dir, on_progress, cancel)
 
 
@@ -209,17 +251,23 @@ def run_ai(module: str, src: str | Path, out_dir: str | Path,
            after: list[str] | tuple = ()) -> EngineRun:
     """Run one of the ai/ engine's tools as a separate process and read its result.json.
     Command line: python -m <module> <before...> <src> -o <out_dir> <after...>"""
+    return _run_tool([str(engine_python()), "-m", module, *before, str(src), "-o", str(out_dir), *after],
+                     AI_DIR, out_dir, on_progress, cancel)
+
+
+def _run_tool(command: list[str], cwd: Path, out_dir: str | Path,
+              on_progress: Callable[[float, str], None] | None, cancel: threading.Event | None,
+              extra_env: dict[str, str] | None = None) -> EngineRun:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", **(extra_env or {}))
     for key in list(env):
         # A packaged Acapella Studio's own runtime settings would point the engine's Python at the wrong files.
         if key.startswith(("_PYI", "_MEI")) or key in ("PYTHONHOME", "PYTHONPATH"):
             del env[key]
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.Popen(
-        [str(engine_python()), "-m", module, *before, str(src), "-o", str(out_dir), *after],
-        cwd=str(AI_DIR), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        command, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         encoding="utf-8", errors="replace", env=env, creationflags=flags,
     )
     log: list[str] = []

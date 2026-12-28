@@ -39,7 +39,7 @@ def test_frozen_app_reads_the_build_location(tmp_path, monkeypatch):
     monkeypatch.setattr(FR.sys, "frozen", True, raising=False)
     monkeypatch.setattr(FR.sys, "executable", str(app.parent / "AcapellaStudio.exe"))
     assert FR.find_ai_dir() == eng
-    assert "not in the Acapella Studio installer" in FR.not_installed_message()
+    assert "set it up for you" in FR.not_installed_message()
 
 
 def test_choosing_the_strata_folder_finds_ai_inside(tmp_path):

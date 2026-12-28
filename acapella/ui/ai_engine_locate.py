@@ -1,6 +1,6 @@
-"""Locate the AI engine: the installer leaves out the ai/ engine (PyTorch and the voice models, about 12 GB),
-so an installed Acapella Studio that cannot find it offers a link to choose its folder. The choice is kept in
-preferences (ai_engine_dir) and used at once, without a restart."""
+"""When a feature needs the AI engine and it is not there: a link that sets it up (ui/ai_setup_ui.py), and one to
+choose the folder of an engine that is already on this computer. That choice is kept in preferences
+(ai_engine_dir). Either way the engine is used at once, without a restart."""
 from __future__ import annotations
 
 import html
@@ -13,6 +13,7 @@ from ..core import from_recording as FR
 from ..core.prefs import Preferences
 
 LINK = "locate-ai-engine"
+SETUP_LINK = "set-up-ai"
 
 
 def is_missing(message: str) -> bool:
@@ -40,12 +41,17 @@ def locate(parent: QWidget | None) -> bool:
 
 
 def show_problem(label: QLabel, message: str, on_found: Callable[[], None] | None = None) -> None:
-    """Put ``message`` on ``label``; when the engine is missing, follow it with a Locate the AI engine link
-    that calls ``on_found`` once the engine is found."""
+    """Put ``message`` on ``label``; when the engine is missing, follow it with links to set it up or locate it,
+    which call ``on_found`` once there is one."""
     if not is_missing(message):
         label.setText(message)
         return
-    label.setText(f'{html.escape(message)} <a href="{LINK}">Locate the AI engine...</a>')
+    from ..core import ai_setup
+
+    links = f'<a href="{LINK}">Locate the AI engine...</a>'
+    if ai_setup.available():
+        links = f'<a href="{SETUP_LINK}"><b>Set up AI features...</b></a> &nbsp; {links}'
+    label.setText(f"{html.escape(message)} {links}")
     label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse
                                   | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
     label.setOpenExternalLinks(False)
@@ -53,11 +59,27 @@ def show_problem(label: QLabel, message: str, on_found: Callable[[], None] | Non
     if not getattr(label, "_ai_locate_connected", False):
         label._ai_locate_connected = True
 
+        def found(text: str) -> None:
+            label.setText(text)
+            callback = getattr(label, "_ai_on_found", None)
+            if callback is not None:
+                callback()
+
         def clicked(href: str) -> None:
             if href == LINK and locate(label.window()):
-                label.setText(f"Found the AI engine in {FR.AI_DIR}.")
-                callback = getattr(label, "_ai_on_found", None)
-                if callback is not None:
-                    callback()
+                found(f"Found the AI engine in {FR.AI_DIR}.")
+            elif href == SETUP_LINK:
+                from .ai_setup_ui import SetupDialog
+
+                dialog = SetupDialog(label.window())
+                dialog.job.finished.connect(dialog_done)
+                dialog.exec()
+
+        def dialog_done(error: str) -> None:
+            try:
+                if not error:
+                    found("The AI features are ready.")
+            except RuntimeError:          # the window with the label has closed since
+                pass
 
         label.linkActivated.connect(clicked)

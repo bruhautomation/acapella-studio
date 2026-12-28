@@ -100,12 +100,13 @@ def test_closing_while_the_engine_starts_leaves_none_running(tmp_path):
 def test_the_update_installer_is_not_logged_as_a_freeze(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    from acapella.core.updates import Prepared
     from acapella.ui import updates_ui
 
     order = []
     monkeypatch.setattr(updates_ui.diagnostics, "stop_watchdog", lambda: order.append("watchdog off"))
-    monkeypatch.setattr(updates_ui.U, "launch_installer", lambda path: order.append("installer"))
+    monkeypatch.setattr(updates_ui.U, "launch_installer", lambda path, reopen: order.append("installer"))
     dialog = SimpleNamespace(status=SimpleNamespace(setText=lambda text: None), accept=lambda: None,
                              window_=SimpleNamespace(close=lambda: order.append("closed") or True))
-    updates_ui.UpdateDialog._downloaded(dialog, tmp_path / "setup.exe", "")
+    updates_ui.UpdateDialog._downloaded(dialog, Prepared("9.9.0", tmp_path / "setup.exe"), "")
     assert order == ["closed", "watchdog off", "installer"]

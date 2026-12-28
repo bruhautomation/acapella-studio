@@ -28,8 +28,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import paths  # noqa: E402
 
-AUDIVERIS = paths.ROOT / "vendor" / "audiveris" / "Audiveris" / "Audiveris.exe"
-TESSDATA = paths.ROOT / "vendor" / "audiveris" / "tessdata"
+#: Audiveris and its Tesseract data: ACAPELLA_AUDIVERIS (the installed app's own copy), or vendor/audiveris.
+AUDIVERIS_HOME = Path(os.environ.get("ACAPELLA_AUDIVERIS") or paths.ROOT / "vendor" / "audiveris")
+TESSDATA = AUDIVERIS_HOME / "tessdata"
+
+
+def find_audiveris(home: Path) -> Path:
+    """The Audiveris program in ``home``: the Windows build, the macOS app, or a Linux install."""
+    places = (home / "Audiveris" / "Audiveris.exe", home / "Audiveris.app" / "Contents" / "MacOS" / "Audiveris",
+              home / "Audiveris" / "bin" / "Audiveris", home / "bin" / "Audiveris")
+    return next((p for p in places if p.exists()), places[0])
+
+
+AUDIVERIS = find_audiveris(AUDIVERIS_HOME)
 XML_EXT = {".mxl", ".musicxml", ".xml"}
 IMAGE_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 TPB = 480
@@ -72,7 +83,8 @@ def _exported(work: Path) -> list[Path]:
 def recognise(image: Path, work: Path, log=print) -> list[Path]:
     """Run Audiveris on a PDF/image. Returns the exported MusicXML files (one per movement)."""
     if not AUDIVERIS.exists():
-        raise RuntimeError(f"Audiveris is not installed (expected {AUDIVERIS}).")
+        raise RuntimeError("This copy of Acapella Studio cannot read scans or photos of music: Audiveris is not "
+                           f"installed (expected {AUDIVERIS}). A PDF saved from music software, or MusicXML, works.")
     work.mkdir(parents=True, exist_ok=True)
     if image.suffix.lower() == ".pdf":
         image = fit_pages(image, work, log)

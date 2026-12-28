@@ -88,7 +88,7 @@ class SpeechServer:
         from ..core.from_recording import AI_DIR, engine_python
 
         if not engine_python().exists():
-            return "Speaking needs the AI engine, which is not installed."
+            return "Speaking needs the AI features: choose AI > Set up AI features."
         if not (AI_DIR / "core" / "speech_cli.py").exists():
             return "The speech recogniser is missing from the AI engine."
         return None

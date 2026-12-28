@@ -1,0 +1,21 @@
+# What "Set up AI features" installs (acapella/core/ai_setup.py): the engine as the app uses it. Everything
+# ai/requirements.txt has beyond this is for the Voice Lab, the old transcription engine and the tests.
+torch==2.13.0
+torchaudio==2.11.1
+numpy>=2.0
+scipy>=1.11
+librosa>=0.10
+soundfile>=0.12
+einops>=0.8
+PyYAML>=6.0
+omegaconf>=2.3
+loguru>=0.7
+accelerate>=1.0
+transformers>=4.40
+faster-whisper>=1.0
+g2p-en>=2.1
+pyphen>=0.14
+mido>=1.3
+pretty_midi>=0.2.10
+imageio-ffmpeg>=0.5
+faiss-cpu>=1.8

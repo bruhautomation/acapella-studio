@@ -64,7 +64,12 @@ def build_app(console: bool) -> Path:
     for leftover in ("projects", "imports"):          # personal material never ships
         if (app / leftover).exists() or (app / "_internal" / leftover).exists():
             raise SystemExit(f"{leftover}/ ended up in the build: check the spec")
-    # The ai/ engine (PyTorch and the voice models, about 12 GB) is not bundled. Record where this source
+    sys.path.insert(0, str(ROOT / "packaging"))
+    import extras
+
+    extras.add(app / "_internal")                     # reading scanned music, and the AI set-up's helper
+    # The ai/ engine's PyTorch and models (too big for a GitHub release) are not bundled: the app sets them up
+    # with one button (acapella/core/ai_setup.py). Record where this source
     # tree's copy is, so the app installed on this machine finds it (core/from_recording.py ai_candidates);
     # on any other machine that path is simply not there and the app offers Locate the AI engine.
     # Not in GitHub's builds: installing one must not replace the location a local build recorded.

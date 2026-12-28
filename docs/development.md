@@ -39,11 +39,13 @@ Differences from Windows:
 - Settings live in `~/Library/Application Support/Acapella Studio`, VST3s are
   found in `/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/VST3`,
   and the Claude API key goes in the Keychain.
-- The AI engine (`ai/`) needs its own environment, made the same way in `ai/`
-  with `ai/requirements.txt`. On Apple-silicon Macs its models run on the GPU
+- **AI > Set up AI features** works from source too, if `uv` is installed (it is in
+  `packaging/requirements-build.txt`). To work on the engine itself, give `ai/` its own
+  environment, made the same way with `ai/requirements.txt`. On Apple-silicon Macs its models run on the GPU
   (`mps`). If one misbehaves there, start the app with `ACAPELLA_DEVICE=cpu`.
 - PDFs exported from notation software need nothing extra. Scans and photos of
-  music need Audiveris for macOS, unpacked as `ai/vendor/audiveris/Audiveris.app`.
+  music need Audiveris, which the installers include. From source, unpack it as
+  `ai/vendor/audiveris/Audiveris.app`.
 
 ## Running the tests
 
